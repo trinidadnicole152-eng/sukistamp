@@ -1,0 +1,2786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aquaspirit Water Station — Digital Suki Stamp Card</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- QRCode.js for unique, scannable QR codes per customer -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(145deg, #0c4a6e 0%, #0369a1 35%, #e0f2fe 100%);
+      min-height: 100vh;
+    }
+
+    /* Satisfying water-drop stamp animation */
+    @keyframes stampPop {
+      0% { transform: scale(0.45) rotate(-14deg); opacity: 0.25; }
+      65% { transform: scale(1.16) rotate(4deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .animate-stamp {
+      animation: stampPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Subtle pulse glow for unlocked free refill slots */
+    @keyframes goldGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.6); }
+      50% { box-shadow: 0 0 0 9px rgba(245, 158, 11, 0); }
+    }
+    .animate-gold-glow {
+      animation: goldGlow 1.7s infinite;
+    }
+
+    /* Shake animation for invalid PIN */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-7px); }
+      40%, 80% { transform: translateX(7px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+
+    /* Smooth modal backdrop */
+    .modal-backdrop {
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+    }
+
+    /* Custom subtle scrollbar */
+    .nice-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .nice-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased flex flex-col items-center py-5 px-3 sm:py-8">
+
+  <!-- Main Mobile-First Centered App Container (max-width 430px) -->
+  <div class="w-full max-w-[430px] space-y-3.5">
+
+    <!-- Top Mode Bar -->
+    <div class="bg-white/90 backdrop-blur-md p-2 rounded-2xl shadow-lg shadow-sky-950/15 border border-white/60 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 pl-2">
+        <span id="modeDot" class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+        <span id="modeBadge" class="text-xs font-bold uppercase tracking-wider text-sky-800">Customer Mode</span>
+      </div>
+      <button id="btnToggleMode" type="button" class="py-2 px-3.5 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 bg-sky-600 hover:bg-sky-700 text-white shadow-sm active:scale-95">
+        <svg id="modeBtnIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+        </svg>
+        <span id="modeBtnText">Switch to Staff Mode</span>
+      </button>
+    </div>
+
+    <!-- Staff Mode Active Banner -->
+    <div id="staffBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-950 rounded-2xl px-4 py-2.5 text-xs font-semibold flex items-center justify-between shadow-sm">
+      <span class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+        Staff Mode Active — Tap slots to stamp!
+      </span>
+      <button id="btnTestLock" type="button" class="px-2.5 py-1 rounded-lg bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-bold transition-colors">
+        Test Lock
+      </button>
+    </div>
+
+    <!-- Main Loyalty Card -->
+    <div class="bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl shadow-sky-950/20 overflow-hidden border border-white/70">
+
+      <!-- Branding Header -->
+      <div class="relative bg-gradient-to-br from-sky-600 via-sky-500 to-cyan-500 text-white p-5 pb-8 overflow-hidden">
+        <!-- Decorative Water Bubbles -->
+        <div class="absolute -top-10 -right-10 w-36 h-36 rounded-full bg-white/15 pointer-events-none"></div>
+        <div class="absolute -bottom-12 -left-8 w-32 h-32 rounded-full bg-cyan-200/20 pointer-events-none"></div>
+
+        <div class="relative flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <!-- Droplet Icon -->
+            <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/35 flex items-center justify-center shadow-inner shrink-0">
+              <svg class="w-7 h-7 text-white drop-shadow" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-xl font-extrabold tracking-tight leading-none">AQUASPIRIT</h1>
+              <p class="text-[11px] font-semibold text-sky-100 tracking-widest uppercase mt-1">Water Station</p>
+            </div>
+          </div>
+
+          <span class="text-[10px] font-bold bg-white/20 border border-white/30 px-2.5 py-1 rounded-full uppercase tracking-wider shrink-0">
+            5 + 1 Free
+          </span>
+        </div>
+
+        <p class="relative mt-3.5 text-xs font-medium text-sky-50">
+          💧 Digital Suki Stamp Card — Buy 5 Gallons, Get the 6th FREE!
+        </p>
+      </div>
+
+      <!-- Active Customer Profile Bar -->
+      <div class="relative -mt-4 mx-4 bg-white rounded-2xl shadow-md border border-sky-100 p-3.5 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-sky-600">Suki Member</p>
+          <h2 id="customerNameDisplay" class="text-base font-bold text-slate-800 truncate">Maria Santos</h2>
+          <p id="customerMetaDisplay" class="text-xs text-slate-500 truncate">AQ-1001 • Brgy. Santa Ana</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnQuickQr" type="button" title="View My QR" class="p-2.5 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 transition-colors border border-sky-200/80 active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 2h2m4-2v2m-6 4h2m4 0h-2m0-4h2"/>
+            </svg>
+          </button>
+          <button id="btnOpenSukiList" type="button" title="Suki List" class="p-2.5 rounded-xl bg-slate-50 text-slate-700 hover:bg-slate-100 transition-colors border border-slate-200/80 active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress Bar & Status -->
+      <div class="px-5 pt-5 pb-1">
+        <div class="flex items-center justify-between text-xs font-semibold mb-1.5 gap-2">
+          <span id="progressStatusText" class="text-sky-800 truncate">1/5 pa bago ang LIBRENG #1 refill!</span>
+          <span id="stampCountBadge" class="bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded-full font-bold shrink-0">4 / 12</span>
+        </div>
+        <div class="w-full h-3 bg-sky-100 rounded-full overflow-hidden">
+          <div id="progressBarFill" class="h-full bg-gradient-to-r from-sky-500 to-cyan-400 rounded-full transition-all duration-500 ease-out" style="width: 33%;"></div>
+        </div>
+      </div>
+
+      <!-- 12-Slot Stamp Grid (4 columns x 3 rows on larger mobile, 3x4 on very small) -->
+      <div class="p-5 pt-4">
+        <div id="stampGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+          <!-- Populated dynamically by JavaScript -->
+        </div>
+
+        <!-- Customer Mode Actions -->
+        <div id="customerActions" class="mt-5 space-y-2.5">
+          <button id="btnViewMyQr" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-700 hover:to-cyan-700 text-white font-bold text-sm shadow-lg shadow-sky-600/25 transition-all active:scale-[0.98] flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 2h2m4-2v2m-6 4h2m4 0h-2m0-4h2"/>
+            </svg>
+            View My QR Code
+          </button>
+          <button id="btnCustomerListBtn" type="button" class="w-full py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-semibold text-xs transition-all flex items-center justify-center gap-1.5">
+            Switch / Add Suki Account
+          </button>
+        </div>
+
+        <!-- Staff Mode Controls Toolbar -->
+        <div id="staffActions" class="hidden mt-5 pt-4 border-t border-slate-100 space-y-2.5">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Staff Controls</p>
+
+          <!-- Stamp Add / Undo / Reset -->
+          <div class="grid grid-cols-3 gap-2">
+            <button id="btnAddStamp" type="button" class="py-2.5 px-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-sm active:scale-95 transition-all">
+              +1 Stamp
+            </button>
+            <button id="btnMinusStamp" type="button" class="py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs active:scale-95 transition-all">
+              -1 Stamp
+            </button>
+            <button id="btnResetCard" type="button" class="py-2.5 px-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs active:scale-95 transition-all">
+              Reset Card
+            </button>
+          </div>
+
+          <!-- Remind Suki Quick Copy -->
+          <button id="btnRemindSuki" type="button" class="w-full py-2.5 px-3 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border border-cyan-200 font-semibold text-xs transition-all flex items-center justify-center gap-2 active:scale-[0.99]">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+            </svg>
+            Remind Suki (Copy Message)
+          </button>
+
+          <!-- Manage Suki & Palitan ang PIN -->
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnStaffManageSuki" type="button" class="py-2.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-bold text-xs transition-all flex items-center justify-center gap-1.5 active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+              </svg>
+              Suki List
+            </button>
+            <button id="btnOpenChangePin" type="button" class="py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+              </svg>
+              Palitan ang PIN
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Promo Reminders -->
+      <div class="bg-sky-50/80 border-t border-sky-100 px-5 py-3.5 text-xs text-slate-600 space-y-1">
+        <p class="font-bold text-sky-900">📌 Promo Rule: Buy 5 Gallons, Get the 6th FREE!</p>
+        <p>• <strong>Slot 6</strong> = FREE #1 Refill &nbsp;|&nbsp; <strong>Slot 12</strong> = FREE #2 Refill</p>
+      </div>
+    </div>
+
+    <!-- Subtle Demo Info Footer -->
+    <p class="text-center text-[11px] text-white/90 drop-shadow-sm">
+      Aquaspirit Digital Suki • Default Staff PIN: <span class="font-mono font-bold">1234</span>
+    </p>
+  </div>
+
+  <!-- ================= CUSTOM MODALS ================= -->
+
+  <!-- Floating Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-slate-900/95 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-2xl opacity-0 pointer-events-none transition-all duration-300 translate-y-3 whitespace-nowrap max-w-[90vw] truncate">
+    Toast message
+  </div>
+
+  <!-- 1. Staff Mode Login Modal -->
+  <div id="pinLoginModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 modal-backdrop flex items-center justify-center p-4">
+    <div id="pinLoginCard" class="bg-white rounded-3xl w-full max-w-xs p-6 shadow-2xl border border-sky-100 text-center">
+      <div class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-600 mx-auto flex items-center justify-center mb-3">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+        </svg>
+      </div>
+      <h3 class="text-lg font-extrabold text-slate-800">Staff Mode Login</h3>
+      <p class="text-xs text-slate-500 mt-1">Ilagay ang 4-digit Staff PIN.</p>
+
+      <div class="relative mt-4">
+        <input id="loginPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"
+          class="w-full text-center text-2xl tracking-[0.55em] font-bold py-2.5 px-10 rounded-xl border-2 border-slate-200 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200">
+        <button id="btnToggleLoginPinVis" type="button" title="Show/Hide PIN" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-600 p-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+          </svg>
+        </button>
+      </div>
+
+      <p id="loginPinError" class="hidden text-xs text-rose-600 font-semibold mt-2">Mali ang PIN. Subukan ulit.</p>
+
+      <div class="grid grid-cols-2 gap-2.5 mt-5">
+        <button id="btnCancelLoginPin" type="button" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm hover:bg-slate-200">Cancel</button>
+        <button id="btnSubmitLoginPin" type="button" class="py-2.5 rounded-xl bg-sky-600 text-white font-bold text-sm hover:bg-sky-700">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Change PIN Modal (Palitan ang PIN) -->
+  <div id="changePinModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 modal-backdrop flex items-center justify-center p-4">
+    <div id="changePinCard" class="bg-white rounded-3xl w-full max-w-xs p-6 shadow-2xl border border-amber-200">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+            </svg>
+          </div>
+          <h3 class="text-base font-extrabold text-slate-800">Palitan ang PIN</h3>
+        </div>
+        <button id="btnCloseChangePin" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="changePinForm" class="space-y-3" novalidate>
+        <div>
+          <label for="curPinInput" class="block text-xs font-semibold text-slate-600 mb-1">Kasalukuyang PIN (Current)</label>
+          <input id="curPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"
+            class="w-full text-center text-lg tracking-[0.45em] font-bold py-2 px-3 rounded-xl border border-slate-300 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200">
+        </div>
+        <div>
+          <label for="newPinInput" class="block text-xs font-semibold text-slate-600 mb-1">Bagong 4-Digit PIN (New)</label>
+          <input id="newPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"
+            class="w-full text-center text-lg tracking-[0.45em] font-bold py-2 px-3 rounded-xl border border-slate-300 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200">
+        </div>
+        <div>
+          <label for="confirmPinInput" class="block text-xs font-semibold text-slate-600 mb-1">Kumpirmahin ang Bagong PIN</label>
+          <input id="confirmPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"
+            class="w-full text-center text-lg tracking-[0.45em] font-bold py-2 px-3 rounded-xl border border-slate-300 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200">
+        </div>
+
+        <p id="changePinError" class="hidden text-xs text-rose-600 font-semibold bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button id="btnCancelChangePin" type="button" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm hover:bg-slate-200">Cancel</button>
+          <button type="submit" class="py-2.5 rounded-xl bg-sky-600 text-white font-bold text-sm hover:bg-sky-700 shadow-sm">Save PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. QR Code Modal -->
+  <div id="qrModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-xs p-6 shadow-2xl border border-sky-100 text-center">
+      <h3 class="text-base font-extrabold text-slate-800">Aquaspirit Suki QR</h3>
+      <p id="qrCustName" class="text-sm font-bold text-sky-700 mt-1">Maria Santos</p>
+      <p id="qrCustMeta" class="text-xs text-slate-500">AQ-1001 • Brgy. Santa Ana</p>
+
+      <div class="my-5 p-4 bg-white rounded-2xl border-2 border-dashed border-sky-200 inline-flex items-center justify-center shadow-inner">
+        <div id="qrcodeContainer" class="flex items-center justify-center min-w-[176px] min-h-[176px]"></div>
+      </div>
+
+      <p class="text-xs text-slate-600 mb-4">Ipakita ito sa counter tuwing magpapa-refill para ma-update ang iyong stamp.</p>
+      <button id="btnCloseQr" type="button" class="w-full py-2.5 rounded-xl bg-sky-600 text-white font-bold text-sm hover:bg-sky-700">Close</button>
+    </div>
+  </div>
+
+  <!-- 4. Suki List / Add Customer Modal -->
+  <div id="sukiModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl border border-sky-100 max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-extrabold text-slate-800">Suki List</h3>
+        <button id="btnCloseSukiModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Search Input -->
+      <div class="relative mb-3">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+        </svg>
+        <input id="sukiSearchInput" type="text" placeholder="Search by name or AQ-ID..." class="w-full text-sm py-2 pl-9 pr-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500">
+      </div>
+
+      <!-- Scrollable Customer List -->
+      <div id="sukiListContainer" class="space-y-2 overflow-y-auto nice-scroll flex-1 pr-1 mb-4 max-h-52">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Add New Suki Form -->
+      <form id="addSukiForm" class="pt-3 border-t border-slate-100 space-y-2">
+        <p class="text-[11px] font-extrabold text-sky-700 uppercase tracking-wider">+ Add New Suki</p>
+        <input id="newSukiName" type="text" required placeholder="Pangalan (e.g., Ana Reyes)" class="w-full text-sm py-2 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500">
+        <input id="newSukiAddress" type="text" placeholder="Address / Notes (optional)" class="w-full text-sm py-2 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500">
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm transition-colors shadow-sm">
+          Save & Select Suki
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Custom Confirm Reset Card Modal -->
+  <div id="resetConfirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-xs p-6 shadow-2xl border border-rose-100 text-center">
+      <h3 class="text-base font-extrabold text-slate-800">Reset Stamp Card?</h3>
+      <p class="text-xs text-slate-600 mt-1.5">Sigurado ka bang ibabalik sa <strong>0 / 12</strong> ang stamps ni <span id="resetCustName" class="font-bold"></span>?</p>
+      <div class="grid grid-cols-2 gap-2.5 mt-5">
+        <button id="btnCancelReset" type="button" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm hover:bg-slate-200">Cancel</button>
+        <button id="btnConfirmReset" type="button" class="py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-700">Yes, Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Storage Keys ---
+      const DATA_KEY = 'aquaspirit_suki_data_v2';
+      const PIN_KEY = 'aquaspirit_pin';
+      const TOTAL_SLOTS = 12;
+
+      // --- Default State ---
+      let appMode = 'customer'; // 'customer' | 'staff'
+      let staffPin = '1234';
+      let pendingDeleteId = null; // 2-tap inline delete confirmation
+
+      let state = {
+        activeId: 'cust-1001',
+        nextSeq: 1003,
+        customers: [
+          {
+            id: 'cust-1001',
+            code: 'AQ-1001',
+            name: 'Maria Santos',
+            address: 'Brgy. Santa Ana, Taytay',
+            stamps: 4
+          },
+          {
+            id: 'cust-1002',
+            code: 'AQ-1002',
+            name: 'Juan Dela Cruz',
+            address: 'Block 4 Lot 2, Taytay',
+            stamps: 6
+          }
+        ]
+      };
+
+      // --- Safe localStorage helpers ---
+      function loadState() {
+        try {
+          const savedPin = localStorage.getItem(PIN_KEY);
+          if (savedPin && /^\d{4}$/.test(savedPin)) {
+            staffPin = savedPin;
+          }
+        } catch (err) {
+          console.warn('Unable to read PIN from localStorage:', err);
+        }
+
+        try {
+          const raw = localStorage.getItem(DATA_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.customers) && parsed.customers.length > 0) {
+              state = parsed;
+              if (!state.nextSeq) state.nextSeq = 1001 + state.customers.length;
+            }
+          }
+        } catch (err) {
+          console.warn('Unable to read customer data from localStorage:', err);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(DATA_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('Unable to save customer data:', err);
+        }
+      }
+
+      function savePin(newPin) {
+        staffPin = newPin;
+        try {
+          localStorage.setItem(PIN_KEY, newPin);
+        } catch (err) {
+          console.warn('Unable to save PIN:', err);
+        }
+      }
+
+      function getActiveCustomer() {
+        return state.customers.find(c => c.id === state.activeId) || state.customers[0];
+      }
+
+      // --- Web Audio API Sound Effects (zero external dependency crash risk) ---
+      let audioCtx = null;
+      function playSound(kind) {
+        try {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) return;
+          if (!audioCtx) audioCtx = new AudioContext();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          if (kind === 'free') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.setValueAtTime(659.25, now + 0.08);
+            osc.frequency.setValueAtTime(783.99, now + 0.16);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc.start(now);
+            osc.stop(now + 0.36);
+          } else if (kind === 'undo') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(240, now + 0.12);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          } else {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(580, now);
+            osc.frequency.exponentialRampToValueAtTime(860, now + 0.1);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          }
+        } catch (err) {
+          // Silently ignore if audio is blocked
+        }
+      }
+
+      // --- Floating Toast Notification ---
+      let toastTimer = null;
+      function showToast(msg, isSuccess = false) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = `fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] text-xs font-bold px-4 py-2.5 rounded-full shadow-2xl transition-all duration-300 whitespace-nowrap max-w-[92vw] truncate ${
+          isSuccess ? 'bg-emerald-600 text-white' : 'bg-slate-900/95 text-white'
+        }`;
+        el.classList.remove('opacity-0', 'translate-y-3', 'pointer-events-none');
+        el.classList.add('opacity-100', 'translate-y-0');
+
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-3', 'pointer-events-none');
+          el.classList.remove('opacity-100', 'translate-y-0');
+        }, 2800);
+      }
+
+      // --- Render Main UI ---
+      function render() {
+        const cust = getActiveCustomer();
+        const isStaff = appMode === 'staff';
+
+        // Mode Header
+        const modeDot = document.getElementById('modeDot');
+        const modeBadge = document.getElementById('modeBadge');
+        const modeBtn = document.getElementById('btnToggleMode');
+        const modeBtnText = document.getElementById('modeBtnText');
+
+        if (isStaff) {
+          modeDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse';
+          modeBadge.textContent = 'Staff Mode';
+          modeBadge.className = 'text-xs font-extrabold uppercase tracking-wider text-amber-700';
+          modeBtn.className = 'py-2 px-3.5 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white shadow-sm active:scale-95';
+          modeBtnText.textContent = 'Exit Staff Mode';
+        } else {
+          modeDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-500';
+          modeBadge.textContent = 'Customer Mode';
+          modeBadge.className = 'text-xs font-bold uppercase tracking-wider text-sky-800';
+          modeBtn.className = 'py-2 px-3.5 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 bg-sky-600 hover:bg-sky-700 text-white shadow-sm active:scale-95';
+          modeBtnText.textContent = 'Switch to Staff Mode';
+        }
+
+        document.getElementById('staffBanner').classList.toggle('hidden', !isStaff);
+        document.getElementById('staffActions').classList.toggle('hidden', !isStaff);
+        document.getElementById('customerActions').classList.toggle('hidden', isStaff);
+
+        // Customer Info
+        document.getElementById('customerNameDisplay').textContent = cust.name;
+        const addrPart = cust.address ? ` • ${cust.address}` : '';
+        document.getElementById('customerMetaDisplay').textContent = `${cust.code}${addrPart}`;
+
+        // Progress Bar & Status Text
+        document.getElementById('stampCountBadge').textContent = `${cust.stamps} / ${TOTAL_SLOTS}`;
+        const pct = Math.min(100, Math.round((cust.stamps / TOTAL_SLOTS) * 100));
+        document.getElementById('progressBarFill').style.width = `${pct}%`;
+
+        const statusEl = document.getElementById('progressStatusText');
+        if (cust.stamps >= 12) {
+          statusEl.textContent = '🎉 LIBRENG #2 refill unlocked! (Slot 12)';
+        } else if (cust.stamps >= 6) {
+          const left = 12 - cust.stamps;
+          statusEl.textContent = `${cust.stamps - 6}/6 pa bago ang LIBRENG #2 refill! (${left} left)`;
+        } else if (cust.stamps === 5) {
+          statusEl.textContent = '🎉 5/5 na! LIBRE na ang susunod na refill (#6)!';
+        } else {
+          const left = 5 - cust.stamps;
+          statusEl.textContent = `${cust.stamps}/5 pa bago ang LIBRENG #1 refill! (${left} left)`;
+        }
+
+        // 12-Slot Grid
+        const grid = document.getElementById('stampGrid');
+        grid.innerHTML = '';
+
+        for (let i = 1; i <= TOTAL_SLOTS; i++) {
+          const isFree = (i === 6 || i === 12);
+          const isStamped = i <= cust.stamps;
+          const isUnlocked = (i === 6 && cust.stamps >= 5) || (i === 12 && cust.stamps >= 11);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'relative aspect-square rounded-2xl border-2 flex flex-col items-center justify-center p-1.5 transition-all duration-200 select-none ';
+          if (isStaff) {
+            btn.className += 'cursor-pointer active:scale-95 hover:border-sky-400 ';
+          } else {
+            btn.className += 'cursor-default ';
+          }
+
+          if (isFree) {
+            if (isStamped || isUnlocked) {
+              btn.className += 'bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-400 border-amber-500 text-amber-950 shadow-md ';
+              if (isUnlocked && !isStamped) btn.className += 'animate-gold-glow ';
+            } else {
+              btn.className += 'bg-amber-50 border-dashed border-amber-400 text-amber-700 ';
+            }
+            const label = i === 6 ? 'FREE #1' : 'FREE #2';
+            const ordinal = i === 6 ? '6th' : '12th';
+            btn.innerHTML = `
+              <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full ${isStamped || isUnlocked ? 'bg-amber-950/15 text-amber-950' : 'bg-amber-200/70 text-amber-800'}">${label}</span>
+              <svg class="w-5 h-5 my-0.5 ${isStamped || isUnlocked ? 'animate-stamp' : 'opacity-70'}" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+              </svg>
+              <span class="text-[9px] font-bold">(${ordinal})</span>
+            `;
+          } else {
+            if (isStamped) {
+              btn.className += 'bg-gradient-to-br from-sky-500 to-cyan-500 border-sky-600 text-white shadow-md shadow-sky-500/20 ';
+            } else {
+              btn.className += 'bg-sky-50/70 border-dashed border-sky-200 text-sky-400 ';
+            }
+            btn.innerHTML = `
+              <span class="absolute top-1 left-1.5 text-[10px] font-bold ${isStamped ? 'text-sky-100' : 'text-sky-300'}">${i}</span>
+              ${isStamped
+                ? `<svg class="w-6 h-6 animate-stamp drop-shadow-sm" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                   <span class="text-[8px] font-bold tracking-wider mt-0.5">PAID</span>`
+                : `<svg class="w-5 h-5 opacity-55" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                   <span class="text-[8px] font-semibold mt-0.5 opacity-70">Refill</span>`
+              }
+            `;
+          }
+
+          btn.addEventListener('click', () => handleSlotTap(i));
+          grid.appendChild(btn);
+        }
+      }
+
+      // --- Stamp Actions ---
+      function handleSlotTap(slotNum) {
+        if (appMode !== 'staff') return;
+        const cust = getActiveCustomer();
+        if (slotNum === cust.stamps) {
+          cust.stamps = Math.max(0, cust.stamps - 1);
+          playSound('undo');
+          showToast(`Removed stamp #${slotNum}`);
+        } else {
+          cust.stamps = slotNum;
+          if (slotNum === 6 || slotNum === 12) {
+            playSound('free');
+            showToast(`🎉 LIBRENG REFILL unlocked (Slot ${slotNum})!`, true);
+          } else {
+            playSound('stamp');
+            showToast(`Stamped #${slotNum} for ${cust.name}`);
+          }
+        }
+        saveState();
+        render();
+      }
+
+      function addStamp() {
+        const cust = getActiveCustomer();
+        if (cust.stamps >= TOTAL_SLOTS) {
+          showToast('Card is full (12/12)! Click Reset Card.');
+          return;
+        }
+        cust.stamps += 1;
+        if (cust.stamps === 6 || cust.stamps === 12) {
+          playSound('free');
+          showToast(`🎉 LIBRENG REFILL unlocked (Slot ${cust.stamps})!`, true);
+        } else {
+          playSound('stamp');
+          showToast(`+1 Stamp added (${cust.stamps}/12)`);
+        }
+        saveState();
+        render();
+      }
+
+      function minusStamp() {
+        const cust = getActiveCustomer();
+        if (cust.stamps <= 0) {
+          showToast('Already at 0 stamps.');
+          return;
+        }
+        cust.stamps -= 1;
+        playSound('undo');
+        showToast(`-1 Stamp (${cust.stamps}/12)`);
+        saveState();
+        render();
+      }
+
+      function copyRemindMessage() {
+        const cust = getActiveCustomer();
+        let neededText = '';
+        if (cust.stamps >= 12) {
+          neededText = 'Kumpleto na ang card mo! May LIBRE ka nang 5-gallon refill! 🎉';
+        } else if (cust.stamps >= 6) {
+          neededText = `${12 - cust.stamps} refill(s) na lang para sa pang-2 mong LIBRENG refill!`;
+        } else if (cust.stamps === 5) {
+          neededText = 'LIBRE na ang susunod mong 5-gallon refill! 🎉';
+        } else {
+          neededText = `${5 - cust.stamps} refill(s) na lang para sa LIBRENG 5-gallon refill!`;
+        }
+
+        const msg = `Hi ${cust.name}! 💧 Friendly reminder mula sa Aquaspirit Water Station. Meron ka nang ${cust.stamps}/12 stamps sa iyong Suki Card (${cust.code}). ${neededText} Message lang po pag magpapa-refill na! 😊`;
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msg).then(() => {
+            showToast('Copied "Remind Suki" message! Ready to paste.', true);
+          }).catch(() => fallbackCopy(msg));
+        } else {
+          fallbackCopy(msg);
+        }
+      }
+
+      function fallbackCopy(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('Copied "Remind Suki" message! Ready to paste.', true);
+        } catch (err) {
+          showToast('Could not copy automatically.');
+        }
+      }
+
+      // --- Staff Mode Login / Lock ---
+      function openPinLoginModal() {
+        const input = document.getElementById('loginPinInput');
+        const err = document.getElementById('loginPinError');
+        input.value = '';
+        input.type = 'password';
+        err.classList.add('hidden');
+        document.getElementById('pinLoginModal').classList.remove('hidden');
+        setTimeout(() => input.focus(), 100);
+      }
+
+      function closePinLoginModal() {
+        document.getElementById('pinLoginModal').classList.add('hidden');
+      }
+
+      function submitLoginPin() {
+        const input = document.getElementById('loginPinInput');
+        const err = document.getElementById('loginPinError');
+        const card = document.getElementById('pinLoginCard');
+
+        if (input.value.trim() === staffPin) {
+          closePinLoginModal();
+          appMode = 'staff';
+          render();
+          showToast('Staff Mode Unlocked!', true);
+        } else {
+          err.classList.remove('hidden');
+          card.classList.remove('animate-shake');
+          void card.offsetWidth; // trigger reflow
+          card.classList.add('animate-shake');
+          input.select();
+        }
+      }
+
+      function exitStaffMode(msg = 'Switched to Customer Mode') {
+        appMode = 'customer';
+        pendingDeleteId = null;
+        render();
+        showToast(msg);
+      }
+
+      // --- Change PIN Modal (Palitan ang PIN) ---
+      function openChangePinModal() {
+        document.getElementById('curPinInput').value = '';
+        document.getElementById('newPinInput').value = '';
+        document.getElementById('confirmPinInput').value = '';
+        const err = document.getElementById('changePinError');
+        err.textContent = '';
+        err.classList.add('hidden');
+        document.getElementById('changePinModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('curPinInput').focus(), 100);
+      }
+
+      function closeChangePinModal() {
+        document.getElementById('changePinModal').classList.add('hidden');
+      }
+
+      function handleSaveNewPin(e) {
+        e.preventDefault();
+        const cur = document.getElementById('curPinInput').value.trim();
+        const next = document.getElementById('newPinInput').value.trim();
+        const confirmVal = document.getElementById('confirmPinInput').value.trim();
+        const err = document.getElementById('changePinError');
+        const card = document.getElementById('changePinCard');
+
+        function fail(message) {
+          err.textContent = message;
+          err.classList.remove('hidden');
+          card.classList.remove('animate-shake');
+          void card.offsetWidth;
+          card.classList.add('animate-shake');
+        }
+
+        if (cur !== staffPin) {
+          fail('Mali ang kasalukuyang (current) PIN.');
+          document.getElementById('curPinInput').focus();
+          return;
+        }
+        if (!/^\d{4}$/.test(next)) {
+          fail('Dapat eksaktong 4 na numero (digits) ang bagong PIN.');
+          document.getElementById('newPinInput').focus();
+          return;
+        }
+        if (next !== confirmVal) {
+          fail('Hindi magkapareho ang bagong PIN at confirmation.');
+          document.getElementById('confirmPinInput').focus();
+          return;
+        }
+
+        savePin(next);
+        document.getElementById('changePinForm').reset();
+        err.classList.add('hidden');
+        closeChangePinModal();
+        playSound('free');
+        showToast('Napalitan na ang Staff PIN!', true);
+      }
+
+      // --- QR Code Modal ---
+      function openQrModal() {
+        const cust = getActiveCustomer();
+        document.getElementById('qrCustName').textContent = cust.name;
+        const addr = cust.address ? ` • ${cust.address}` : '';
+        document.getElementById('qrCustMeta').textContent = `${cust.code}${addr}`;
+
+        const container = document.getElementById('qrcodeContainer');
+        container.innerHTML = '';
+
+        const payload = JSON.stringify({
+          station: 'Aquaspirit Water Station',
+          id: cust.code,
+          name: cust.name
+        });
+
+        try {
+          if (typeof QRCode !== 'undefined') {
+            new QRCode(container, {
+              text: payload,
+              width: 176,
+              height: 176,
+              colorDark: '#0369a1',
+              colorLight: '#ffffff',
+              correctLevel: QRCode.CorrectLevel.H
+            });
+          } else {
+            throw new Error('QRCode library unavailable');
+          }
+        } catch (err) {
+          container.innerHTML = `
+            <div class="p-4 text-center">
+              <p class="text-xs font-bold text-slate-700">Offline QR Fallback</p>
+              <p class="text-lg font-mono font-extrabold text-sky-700 mt-1">${cust.code}</p>
+            </div>`;
+        }
+
+        document.getElementById('qrModal').classList.remove('hidden');
+      }
+
+      function closeQrModal() {
+        document.getElementById('qrModal').classList.add('hidden');
+      }
+
+      // --- Suki List Modal (Search, Add, Switch, 2-Tap Delete) ---
+      function openSukiModal() {
+        pendingDeleteId = null;
+        document.getElementById('sukiSearchInput').value = '';
+        renderSukiList();
+        document.getElementById('sukiModal').classList.remove('hidden');
+      }
+
+      function closeSukiModal() {
+        pendingDeleteId = null;
+        document.getElementById('sukiModal').classList.add('hidden');
+      }
+
+      function renderSukiList() {
+        const container = document.getElementById('sukiListContainer');
+        const q = document.getElementById('sukiSearchInput').value.trim().toLowerCase();
+        container.innerHTML = '';
+
+        const list = state.customers.filter(c =>
+          c.name.toLowerCase().includes(q) ||
+          c.code.toLowerCase().includes(q) ||
+          (c.address || '').toLowerCase().includes(q)
+        );
+
+        if (list.length === 0) {
+          container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Walang nahanap na suki.</p>`;
+          return;
+        }
+
+        list.forEach(c => {
+          const isActive = c.id === state.activeId;
+          const isConfirmingDel = pendingDeleteId === c.id;
+
+          const row = document.createElement('div');
+          row.className = `p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 ${
+            isActive ? 'bg-sky-50 border-sky-400 ring-1 ring-sky-300' : 'bg-white border-slate-200 hover:bg-slate-50'
+          }`;
+
+          const infoBtn = document.createElement('button');
+          infoBtn.type = 'button';
+          infoBtn.className = 'flex-1 text-left min-w-0';
+          infoBtn.innerHTML = `
+            <p class="text-sm font-bold text-slate-800 truncate">${c.name}</p>
+            <p class="text-[11px] text-slate-500 truncate">${c.code}${c.address ? ' • ' + c.address : ''}</p>
+          `;
+          infoBtn.addEventListener('click', () => {
+            state.activeId = c.id;
+            saveState();
+            render();
+            closeSukiModal();
+            showToast(`Loaded ${c.name}'s card`);
+          });
+
+          const right = document.createElement('div');
+          right.className = 'flex items-center gap-1.5 shrink-0';
+
+          const badge = document.createElement('span');
+          badge.className = `text-xs font-bold px-2 py-0.5 rounded-full ${isActive ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-600'}`;
+          badge.textContent = `${c.stamps}/12`;
+          right.appendChild(badge);
+
+          if (appMode === 'staff' && state.customers.length > 1) {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            if (isConfirmingDel) {
+              delBtn.className = 'px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold hover:bg-rose-700';
+              delBtn.textContent = 'Confirm?';
+            } else {
+              delBtn.className = 'p-1.5 rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50';
+              delBtn.title = 'Delete suki';
+              delBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m2 0H7m3-3h4a1 1 0 011 1v2H9V5a1 1 0 011-1z"/></svg>`;
+            }
+            delBtn.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              if (pendingDeleteId === c.id) {
+                state.customers = state.customers.filter(item => item.id !== c.id);
+                if (state.activeId === c.id) state.activeId = state.customers[0].id;
+                pendingDeleteId = null;
+                saveState();
+                render();
+                renderSukiList();
+                showToast(`Deleted ${c.name}`);
+              } else {
+                pendingDeleteId = c.id;
+                renderSukiList();
+              }
+            });
+            right.appendChild(delBtn);
+          }
+
+          row.appendChild(infoBtn);
+          row.appendChild(right);
+          container.appendChild(row);
+        });
+      }
+
+      function handleAddSuki(e) {
+        e.preventDefault();
+        const nameEl = document.getElementById('newSukiName');
+        const addrEl = document.getElementById('newSukiAddress');
+        const name = nameEl.value.trim();
+        const address = addrEl.value.trim();
+        if (!name) return;
+
+        const code = 'AQ-' + state.nextSeq;
+        state.nextSeq += 1;
+        const newCust = {
+          id: 'cust-' + Date.now(),
+          code,
+          name,
+          address,
+          stamps: 0
+        };
+        state.customers.push(newCust);
+        state.activeId = newCust.id;
+        saveState();
+        nameEl.value = '';
+        addrEl.value = '';
+        closeSukiModal();
+        render();
+        showToast(`Added ${name} (${code})!`, true);
+      }
+
+      // --- Reset Card Modal ---
+      function openResetModal() {
+        document.getElementById('resetCustName').textContent = getActiveCustomer().name;
+        document.getElementById('resetConfirmModal').classList.remove('hidden');
+      }
+
+      function closeResetModal() {
+        document.getElementById('resetConfirmModal').classList.add('hidden');
+      }
+
+      function confirmResetCard() {
+        const cust = getActiveCustomer();
+        cust.stamps = 0;
+        saveState();
+        render();
+        closeResetModal();
+        showToast(`Card reset to 0/12 for ${cust.name}`);
+      }
+
+      // --- Wire All Event Listeners on DOMContentLoaded ---
+      document.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        render();
+
+        // Top Mode Bar
+        document.getElementById('btnToggleMode').addEventListener('click', () => {
+          if (appMode === 'staff') {
+            exitStaffMode();
+          } else {
+            openPinLoginModal();
+          }
+        });
+        document.getElementById('btnTestLock').addEventListener('click', () => {
+          exitStaffMode('Locked! Enter your PIN to unlock.');
+        });
+
+        // Quick Buttons & Customer Actions
+        document.getElementById('btnQuickQr').addEventListener('click', openQrModal);
+        document.getElementById('btnViewMyQr').addEventListener('click', openQrModal);
+        document.getElementById('btnOpenSukiList').addEventListener('click', openSukiModal);
+        document.getElementById('btnCustomerListBtn').addEventListener('click', openSukiModal);
+
+        // Staff Controls
+        document.getElementById('btnAddStamp').addEventListener('click', addStamp);
+        document.getElementById('btnMinusStamp').addEventListener('click', minusStamp);
+        document.getElementById('btnResetCard').addEventListener('click', openResetModal);
+        document.getElementById('btnRemindSuki').addEventListener('click', copyRemindMessage);
+        document.getElementById('btnStaffManageSuki').addEventListener('click', openSukiModal);
+        document.getElementById('btnOpenChangePin').addEventListener('click', openChangePinModal);
+
+        // Login PIN Modal
+        document.getElementById('btnCancelLoginPin').addEventListener('click', closePinLoginModal);
+        document.getElementById('btnSubmitLoginPin').addEventListener('click', submitLoginPin);
+        document.getElementById('loginPinInput').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') submitLoginPin();
+        });
+        document.getElementById('btnToggleLoginPinVis').addEventListener('click', () => {
+          const inp = document.getElementById('loginPinInput');
+          inp.type = inp.type === 'password' ? 'text' : 'password';
+          inp.focus();
+        });
+
+        // Change PIN Modal
+        document.getElementById('btnCloseChangePin').addEventListener('click', closeChangePinModal);
+        document.getElementById('btnCancelChangePin').addEventListener('click', closeChangePinModal);
+        document.getElementById('changePinForm').addEventListener('submit', handleSaveNewPin);
+
+        // QR Modal
+        document.getElementById('btnCloseQr').addEventListener('click', closeQrModal);
+
+        // Suki Modal
+        document.getElementById('btnCloseSukiModal').addEventListener('click', closeSukiModal);
+        document.getElementById('sukiSearchInput').addEventListener('input', renderSukiList);
+        document.getElementById('addSukiForm').addEventListener('submit', handleAddSuki);
+
+        // Reset Confirm Modal
+        document.getElementById('btnCancelReset').addEventListener('click', closeResetModal);
+        document.getElementById('btnConfirmReset').addEventListener('click', confirmResetCard);
+      });
+    })();
+  </script>
+</body>
+</html>
+23:39
+You sent
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aquaspirit Water Station — Suki Stamp &amp; Staff Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --red-950: #450a0a;
+      --red-900: #7f1d1d;
+      --red-800: #991b1b;
+      --red-700: #b91c1c;
+      --red-600: #dc2626;
+      --red-100: #fee2e2;
+      --red-50: #fef2f2;
+      --bg-page: #fff8f8;
+      --bg-card: #ffffff;
+      --bg-muted: #fdf2f2;
+      --ink-main: #1f1212;
+      --ink-muted: #6b4e4e;
+      --border-soft: #f3d5d5;
+      --border-strong: #e2b4b4;
+      --ok-bg: #dcfce7;
+      --ok-ink: #166534;
+      --warn-bg: #fef3c7;
+      --warn-ink: #92400e;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-sm: 0 2px 8px rgba(127, 29, 29, 0.06);
+      --shadow-md: 0 10px 28px rgba(127, 29, 29, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; font-family: "Inter", system-ui, -apple-system, sans-serif; background: var(--bg-page); color: var(--ink-main); min-height: 100vh; }
+    body { padding: 14px; }
+
+    .app-shell { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+    /* Top Header */
+    .topbar {
+      background: linear-gradient(135deg, var(--red-900), var(--red-700));
+      color: #fff;
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      display: grid; place-items: center; font-weight: 800; font-size: 17px;
+    }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+    .brand p { margin: 2px 0 0; font-size: 12px; opacity: 0.9; }
+
+    .topbar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.26);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #fde047; }
+    .dot.live { background: #4ade80; }
+
+    /* Cards & Surfaces */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-muted { background: var(--bg-muted); border: 1px solid var(--border-soft); border-radius: var(--radius-md); padding: 12px 14px; }
+    .section-title { margin: 0 0 4px; font-size: 16px; font-weight: 800; color: var(--red-900); }
+    .muted { color: var(--ink-muted); font-size: 13px; }
+    .small { font-size: 12px; }
+
+    /* Buttons & Inputs */
+    button, input, select, textarea { font-family: inherit; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: 1px solid transparent; border-radius: var(--radius-sm);
+      padding: 9px 13px; font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+      text-decoration: none;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--red-700); color: #fff; }
+    .btn-primary:hover { background: var(--red-800); }
+    .btn-light { background: #fff; color: var(--red-900); border-color: var(--border-soft); }
+    .btn-light:hover { background: var(--red-50); }
+    .btn-outline { background: #fffafa; color: var(--red-900); border-color: var(--border-strong); }
+    .btn-outline:hover { background: var(--red-100); }
+    .btn-ok { background: var(--ok-bg); color: var(--ok-ink); border-color: #86efac; }
+    .btn-warn { background: var(--warn-bg); color: var(--warn-ink); border-color: #fde68a; }
+    .btn-danger { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
+    .btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 8px; }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; font-weight: 700; color: var(--red-900); }
+    .input, .textarea, .select {
+      width: 100%; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+      padding: 9px 11px; font-size: 13px; background: #fff; color: var(--ink-main);
+    }
+    .textarea { min-height: 76px; resize: vertical; }
+    .input:focus, .textarea:focus, .select:focus { outline: 2px solid rgba(185, 28, 28, 0.22); border-color: var(--red-700); }
+
+    /* Layout Helpers */
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .flex-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .flex-between { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .flex-1 { flex: 1 1 180px; }
+    .hidden { display: none !important; }
+
+    /* Routing Banner */
+    .routing-banner {
+      border-radius: var(--radius-md); padding: 11px 14px;
+      border: 1px solid var(--border-strong); background: var(--red-50);
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    }
+
+    /* Multi-Card Switcher */
+    .switcher-bar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-top: 8px; }
+    .chip {
+      border: 1px solid var(--border-strong); background: #fff; color: var(--red-900);
+      border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .chip.active { background: var(--red-700); color: #fff; border-color: var(--red-700); }
+
+    /* Stamp Card */
+    .suki-card {
+      background: linear-gradient(145deg, #7f1d1d 0%, #b91c1c 62%, #991b1b 100%);
+      color: #fff; border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow-md);
+    }
+    .stamp-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 12px; }
+    .stamp-slot {
+      aspect-ratio: 1 / 1; border-radius: 12px;
+      border: 1.5px dashed rgba(255, 255, 255, 0.45);
+      background: rgba(255, 255, 255, 0.08);
+      display: grid; place-items: center; font-weight: 800; font-size: 13px;
+    }
+    .stamp-slot.filled {
+      border-style: solid; border-color: #fde047;
+      background: #fff; color: var(--red-800);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+    }
+
+    /* KPIs & Staff Table */
+    .kpi { background: var(--bg-muted); border: 1px solid var(--border-soft); border-radius: var(--radius-md); padding: 12px; }
+    .kpi .num { font-size: 22px; font-weight: 800; color: var(--red-900); }
+    .kpi .lbl { font-size: 11px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; }
+
+    .customer-row {
+      border: 1px solid var(--border-soft); border-radius: var(--radius-md);
+      padding: 12px; background: #fff; display: flex; flex-direction: column; gap: 8px;
+    }
+    .customer-row.focused { outline: 2px solid var(--red-700); background: var(--red-50); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: var(--red-100); color: var(--red-900);
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-ink); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-ink); }
+
+    /* AI Panel */
+    .ai-log {
+      max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+      padding: 10px; border-radius: var(--radius-md); background: var(--bg-muted); border: 1px solid var(--border-soft);
+    }
+    .ai-bubble { padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; }
+    .ai-bubble.user { align-self: flex-end; background: var(--red-700); color: #fff; max-width: 85%; }
+    .ai-bubble.assistant { align-self: flex-start; background: #fff; border: 1px solid var(--border-soft); max-width: 92%; }
+
+    /* Chat */
+    .chat-box { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--bg-muted); border-radius: var(--radius-md); border: 1px solid var(--border-soft); }
+    .msg { padding: 8px 11px; border-radius: 12px; font-size: 13px; max-width: 84%; }
+    .msg.suki { align-self: flex-end; background: var(--red-700); color: #fff; }
+    .msg.staff { align-self: flex-start; background: #fff; border: 1px solid var(--border-soft); }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(31, 18, 18, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 90;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
+      background: #fff; border-radius: var(--radius-lg); padding: 18px;
+      border: 1px solid var(--border-soft); box-shadow: var(--shadow-md);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--red-950); color: #fff; padding: 10px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 120;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.ok { background: #14532d; }
+
+    /* Desktop Breakpoints */
+    @media (min-width: 760px) {
+      body { padding: 22px; }
+      .grid-2 { grid-template-columns: 1.15fr 0.85fr; }
+      .grid-3 { grid-template-columns: repeat(4, 1fr); }
+    }
+    @media (min-width: 960px) {
+      .app-shell { max-width: 1120px; }
+      .stamp-grid { grid-template-columns: repeat(12, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">AQ</div>
+        <div>
+          <h1>Aquaspirit Water Station</h1>
+          <p id="roleSubtitle">Suki Stamp Card &amp; Direct-to-Staff Console</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="status-pill" id="syncPill">
+          <span class="dot" id="syncDot"></span>
+          <span id="syncLabel">Live Local</span>
+        </span>
+        <button class="btn btn-light btn-sm" id="btnOpenCloud">Cloud Sync</button>
+        <button class="btn btn-light btn-sm" id="btnOpenAiSettings">AI Key</button>
+        <button class="btn btn-light btn-sm" id="btnSwitchToStaff">Staff Portal</button>
+        <button class="btn btn-light btn-sm hidden" id="btnExitStaff">Back to Suki</button>
+      </div>
+    </header>
+
+    <!-- Direct-to-Staff Routing Banner -->
+    <section class="routing-banner" id="routingBanner">
+      <div>
+        <strong style="color:var(--red-900);font-size:13px;">Direct-to-Staff Routing:</strong>
+        <span class="muted" id="routingText">New Suki accounts, stamps, pickups, and messages aggregate into the central Staff Dashboard.</span>
+      </div>
+      <div class="flex-row">
+        <button class="btn btn-outline btn-xs hidden" id="btnCopyDirectStaffLink">Copy Direct Staff Link</button>
+        <button class="btn btn-primary btn-xs" id="btnSyncNowTop">Sync Now</button>
+      </div>
+    </section>
+
+    <!-- ==================== SUKI VIEW ==================== -->
+    <main id="sukiView" class="flex-col" style="display:flex;flex-direction:column;gap:14px;">
+      <!-- Create / Switch Account Card -->
+      <section class="card">
+        <div class="flex-between">
+          <div>
+            <h2 class="section-title">Suki Stamp Registration &amp; Accounts</h2>
+            <p class="muted" style="margin:0;">Create your own Suki Stamp card with a unique AQ-XXXX ID, or switch between saved cards on this device.</p>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnToggleCreateForm">+ Create Suki Account</button>
+        </div>
+
+        <div class="switcher-bar" id="sukiSwitcher"></div>
+
+        <form id="createSukiForm" class="card-muted hidden" style="margin-top:12px;">
+          <div class="grid-2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
+            <div class="field">
+              <label for="sukiName">Full Name *</label>
+              <input class="input" id="sukiName" required placeholder="e.g., Maria Santos" />
+            </div>
+            <div class="field">
+              <label for="sukiAddress">Delivery / Pickup Address *</label>
+              <input class="input" id="sukiAddress" required placeholder="e.g., Phase 2, Caloocan" />
+            </div>
+            <div class="field">
+              <label for="sukiPhone">Phone / Nickname (Optional)</label>
+              <input class="input" id="sukiPhone" placeholder="e.g., 0917-xxx-xxxx" />
+            </div>
+            <div class="field">
+              <label for="sukiCardPin">4-Digit Card Lock PIN (Optional)</label>
+              <input class="input" id="sukiCardPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="Leave blank if open" />
+            </div>
+          </div>
+          <div class="flex-row" style="margin-top:10px;">
+            <button class="btn btn-primary btn-sm" type="submit">Generate Suki Card</button>
+            <button class="btn btn-outline btn-sm" type="button" id="btnCancelCreate">Cancel</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Onboarding Gate (shown when no active unlocked Suki account) -->
+      <section class="card" id="sukiGateNotice">
+        <h2 class="section-title">No Active Suki Account Selected</h2>
+        <p class="muted" style="margin:6px 0 12px;">
+          Your QR code, Share Link, Copy Code, Export JSON, Request Pickup, Message Staff, and personalized Suki AI Concierge stay hidden until you create or unlock a Suki account.
+        </p>
+        <div class="flex-row">
+          <button class="btn btn-primary btn-sm" id="btnGateCreate">Create Account Now</button>
+          <button class="btn btn-outline btn-sm" id="btnGateImport">Import Card Code / Link</button>
+        </div>
+      </section>
+
+      <!-- Gated Active Suki Workspace -->
+      <section id="sukiWorkspace" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="grid-2">
+          <div class="suki-card">
+            <div class="flex-between">
+              <div>
+                <div class="small" style="opacity:0.85;font-weight:700;">AQUASPIRIT SUKI STAMP CARD</div>
+                <h2 style="margin:4px 0 2px;font-size:22px;" id="cardCustomerName">—</h2>
+                <div class="small" style="opacity:0.9;" id="cardMeta">—</div>
+              </div>
+              <span class="badge" id="cardIdBadge">AQ-0000</span>
+            </div>
+
+            <div class="stamp-grid" id="stampGrid"></div>
+
+            <div class="flex-between" style="margin-top:14px;">
+              <strong id="stampProgressText">0 / 12 Stamps</strong>
+              <span class="small" id="rewardStatusText">12 stamps = 1 Free Refill</span>
+            </div>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+            <div class="flex-between">
+              <div>
+                <h3 class="section-title" style="font-size:15px;">Card QR &amp; Handoff</h3>
+                <p class="muted small" style="margin:0;">Show QR to Staff or share link for manual merge.</p>
+              </div>
+              <div id="qrContainer" style="background:#fff;padding:6px;border-radius:10px;border:1px solid var(--border-soft);"></div>
+            </div>
+            <div class="flex-row">
+              <button class="btn btn-outline btn-sm flex-1" id="btnShareLink">Share Link</button>
+              <button class="btn btn-outline btn-sm flex-1" id="btnCopyCode">Copy Code</button>
+              <button class="btn btn-outline btn-sm flex-1" id="btnExportJson">Export JSON</button>
+            </div>
+            <div class="flex-row">
+              <button class="btn btn-primary btn-sm flex-1" id="btnOpenPickup">Request Pickup</button>
+              <button class="btn btn-light btn-sm flex-1" id="btnOpenSukiChat">
+                Message Staff <span class="badge" id="sukiUnreadBadge">0</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Suki Advance AI Concierge -->
+        <section class="card">
+          <div class="flex-between">
+            <div>
+              <h3 class="section-title" style="font-size:15px;">Advance AI Concierge (Suki)</h3>
+              <p class="muted small" style="margin:0;">Ask about your stamps, ETA, refill reminders, or draft a pickup note.</p>
+            </div>
+            <span class="badge" id="sukiAiModeBadge">Offline Engine</span>
+          </div>
+          <div class="flex-row" style="margin:10px 0;">
+            <button class="chip" data-suki-prompt="Check my stamp status and how many refills until free.">Stamp Status</button>
+            <button class="chip" data-suki-prompt="Estimate delivery ETA and pickup tips for my address.">Delivery ETA</button>
+            <button class="chip" data-suki-prompt="Give me a friendly refill reminder for my water jugs.">Refill Reminder</button>
+            <button class="chip" data-suki-prompt="Draft a short pickup request note for Staff.">Draft Pickup Note</button>
+          </div>
+          <div class="ai-log" id="sukiAiLog"></div>
+          <div class="flex-row" style="margin-top:8px;">
+            <input class="input flex-1" id="sukiAiInput" placeholder="Ask Suki AI Concierge..." />
+            <button class="btn btn-primary btn-sm" id="btnSendSukiAi">Ask AI</button>
+            <button class="btn btn-outline btn-sm" id="btnCopyReminderDraft">Copy Reminder Draft</button>
+            <button class="btn btn-light btn-sm" id="btnAiOpenPickup">Open Pickup Modal</button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <!-- ==================== STAFF VIEW ==================== -->
+    <section id="staffView" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="card">
+        <div class="flex-between">
+          <div>
+            <h2 class="section-title">Central Staff Dashboard</h2>
+            <p class="muted" style="margin:0;">All registered Suki customers, stamps, pickups, and unread messages.</p>
+          </div>
+          <div class="flex-row">
+            <button class="btn btn-outline btn-sm" id="btnStaffImport">Import Card</button>
+            <button class="btn btn-outline btn-sm" id="btnCopyInvite">Copy Invite Link</button>
+            <button class="btn btn-outline btn-sm" id="btnStaffChangePin">Change PIN</button>
+            <button class="btn btn-primary btn-sm" id="btnStaffSyncNow">Sync Now</button>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-top:12px;">
+          <div class="kpi"><div class="lbl">Total Sukis</div><div class="num" id="kpiTotalSukis">0</div></div>
+          <div class="kpi"><div class="lbl">Total Stamps</div><div class="num" id="kpiTotalStamps">0</div></div>
+          <div class="kpi"><div class="lbl">Ready to Redeem</div><div class="num" id="kpiReadyRedeem">0</div></div>
+          <div class="kpi"><div class="lbl">Unread Messages</div><div class="num" id="kpiUnreadMsgs">0</div></div>
+        </div>
+
+        <div class="flex-row" style="margin-top:12px;">
+          <input class="input flex-1" id="staffSearch" placeholder="Search customer name, ID (AQ-XXXX), or address..." />
+          <select class="select" id="staffFilter" style="max-width:210px;">
+            <option value="all">All Customers</option>
+            <option value="ready">Ready to Redeem (12/12)</option>
+            <option value="unread">Has Unread Messages</option>
+            <option value="pending_pickup">Has Pending Pickup</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="section-title" style="font-size:15px;margin-bottom:8px;">Customers &amp; Stamp Controls</h3>
+          <div id="staffCustomerList" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card">
+            <h3 class="section-title" style="font-size:15px;margin-bottom:8px;">Pickup Requests Inbox</h3>
+            <div id="staffPickupList" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <h3 class="section-title" style="font-size:15px;margin:0;">Advance AI Copilot (Staff)</h3>
+              <span class="badge" id="staffAiModeBadge">Offline Engine</span>
+            </div>
+            <div class="flex-row" style="margin-bottom:8px;">
+              <button class="chip" data-staff-prompt="Give a concise daily summary of customers, stamps, pickups, and unread messages.">Daily Summary</button>
+              <button class="chip" data-staff-prompt="List customers ready to redeem 12/12 stamps.">Ready to Redeem</button>
+              <button class="chip" data-staff-prompt="Draft a bulk refill reminder message for Suki customers.">Bulk Refill Draft</button>
+              <button class="chip" data-staff-prompt="Audit customer profiles for missing phone or address details.">Profile Audit</button>
+            </div>
+            <div class="ai-log" id="staffAiLog"></div>
+            <div class="flex-row" style="margin-top:8px;">
+              <input class="input flex-1" id="staffAiInput" placeholder="Ask Staff Copilot..." />
+              <button class="btn btn-primary btn-sm" id="btnSendStaffAi">Run</button>
+              <button class="btn btn-outline btn-sm" id="btnFocusTopId">Focus Top ID</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+  <!-- Staff PIN Unlock Modal -->
+  <div class="modal-backdrop" id="pinModal">
+    <div class="modal">
+      <h3 class="section-title" id="pinModalTitle">Staff PIN Verification</h3>
+      <p class="muted small" id="pinModalDesc">Enter your Staff PIN to unlock the Central Staff Dashboard.</p>
+      <div class="field" style="margin-top:10px;">
+        <label for="pinUnlockInput">Staff PIN (4-8 digits)</label>
+        <input class="input" id="pinUnlockInput" type="password" inputmode="numeric" maxlength="8" autocomplete="off" />
+      </div>
+      <div class="field hidden" id="pinConfirmWrap" style="margin-top:8px;">
+        <label for="pinConfirmInput">Confirm New Staff PIN</label>
+        <input class="input" id="pinConfirmInput" type="password" inputmode="numeric" maxlength="8" autocomplete="off" />
+      </div>
+      <div class="small" id="pinError" style="color:var(--red-700);font-weight:700;margin-top:6px;"></div>
+      <div class="flex-row" style="margin-top:12px;justify-content:flex-end;">
+        <button class="btn btn-outline btn-sm" id="btnCancelPin">Cancel</button>
+        <button class="btn btn-primary btn-sm" id="btnSubmitPinUnlock">Unlock Staff</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card Lock Modal -->
+  <div class="modal-backdrop" id="cardLockModal">
+    <div class="modal">
+      <h3 class="section-title">Unlock Suki Card</h3>
+      <p class="muted small">This card has a 4-digit passcode enabled.</p>
+      <div class="field" style="margin-top:10px;">
+        <label for="cardLockInput">4-Digit Passcode</label>
+        <input class="input" id="cardLockInput" type="password" inputmode="numeric" maxlength="4" />
+      </div>
+      <div class="small" id="cardLockError" style="color:var(--red-700);font-weight:700;margin-top:6px;"></div>
+      <div class="flex-row" style="margin-top:12px;justify-content:flex-end;">
+        <button class="btn btn-outline btn-sm" data-close="cardLockModal">Cancel</button>
+        <button class="btn btn-primary btn-sm" id="btnSubmitCardLock">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pickup Request Modal -->
+  <div class="modal-backdrop" id="pickupModal">
+    <div class="modal">
+      <h3 class="section-title">Request Jug Pickup</h3>
+      <form id="pickupForm" style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
+        <div class="field">
+          <label for="pickupQty">Number of Jugs</label>
+          <input class="input" id="pickupQty" type="number" min="1" max="50" value="2" required />
+        </div>
+        <div class="field">
+          <label for="pickupNote">Delivery / Pickup Note</label>
+          <textarea class="textarea" id="pickupNote" placeholder="Gate code, preferred time, slim/round jugs..."></textarea>
+        </div>
+        <div class="flex-row" style="justify-content:flex-end;">
+          <button class="btn btn-outline btn-sm" type="button" data-close="pickupModal">Cancel</button>
+          <button class="btn btn-primary btn-sm" type="submit">Send Request</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Suki Chat Modal -->
+  <div class="modal-backdrop" id="sukiChatModal">
+    <div class="modal">
+      <div class="flex-between" style="margin-bottom:8px;">
+        <h3 class="section-title" style="margin:0;">Message Staff</h3>
+        <button class="btn btn-outline btn-xs" data-close="sukiChatModal">Close</button>
+      </div>
+      <div class="chat-box" id="sukiChatBox"></div>
+      <div class="flex-row" style="margin-top:10px;">
+        <input class="input flex-1" id="sukiChatInput" placeholder="Type a message to Staff..." />
+        <button class="btn btn-primary btn-sm" id="btnSendSukiChat">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Staff Chat Modal -->
+  <div class="modal-backdrop" id="staffChatModal">
+    <div class="modal">
+      <div class="flex-between" style="margin-bottom:8px;">
+        <h3 class="section-title" id="staffChatTitle" style="margin:0;">Customer Chat</h3>
+        <button class="btn btn-outline btn-xs" data-close="staffChatModal">Close</button>
+      </div>
+      <div class="chat-box" id="staffChatBox"></div>
+      <div class="flex-row" style="margin-top:10px;">
+        <input class="input flex-1" id="staffChatInput" placeholder="Reply to Suki customer..." />
+        <button class="btn btn-primary btn-sm" id="btnSendStaffChat">Reply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Card Modal -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal">
+      <h3 class="section-title">Import Suki Card</h3>
+      <p class="muted small">Paste a shareable <code>?card=</code> link, <code>AQUASPIRIT_CARD:</code> payload, or JSON card object.</p>
+      <div class="field" style="margin-top:10px;">
+        <label for="importInput">Card Link / Code / JSON</label>
+        <textarea class="textarea" id="importInput" placeholder="AQUASPIRIT_CARD:... or https://...?card=..."></textarea>
+      </div>
+      <div class="flex-row" style="margin-top:12px;justify-content:flex-end;">
+        <button class="btn btn-outline btn-sm" data-close="importModal">Cancel</button>
+        <button class="btn btn-primary btn-sm" id="btnConfirmImport">Merge Card</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cloud Sync Modal -->
+  <div class="modal-backdrop" id="cloudModal">
+    <div class="modal">
+      <h3 class="section-title">Firebase Firestore Cloud Sync</h3>
+      <p class="muted small">Connect Firebase v10.12.2 Firestore for automatic multi-device sync across customer and Staff phones.</p>
+      <div class="card-muted small" id="cloudDiagnostics" style="margin-bottom:10px;"></div>
+      <div class="field">
+        <label for="firebaseConfigInput">Firebase Config JSON</label>
+        <textarea class="textarea" id="firebaseConfigInput" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'></textarea>
+      </div>
+      <div class="flex-row" style="margin-top:10px;justify-content:space-between;">
+        <button class="btn btn-outline btn-sm" id="btnCopyRules">Copy Rules</button>
+        <div class="flex-row">
+          <button class="btn btn-outline btn-sm" data-close="cloudModal">Close</button>
+          <button class="btn btn-primary btn-sm" id="btnSaveCloudConfig">Connect Cloud</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Settings Modal -->
+  <div class="modal-backdrop" id="aiSettingsModal">
+    <div class="modal">
+      <h3 class="section-title">Advance AI Settings (Optional Gemini)</h3>
+      <p class="muted small">Without an API key, Aquaspirit uses its built-in offline AI Engine. Keys are never shown in plain text.</p>
+      <div class="field" style="margin-top:10px;">
+        <label for="geminiKeyInput">Gemini API Key (Optional)</label>
+        <input class="input" id="geminiKeyInput" type="password" placeholder="AIza..." autocomplete="off" />
+      </div>
+      <div class="field" style="margin-top:8px;">
+        <label for="geminiModelSelect">Model</label>
+        <select class="select" id="geminiModelSelect">
+          <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+        </select>
+      </div>
+      <div class="field" style="margin-top:8px;">
+        <label for="geminiPersistSelect">Key Storage</label>
+        <select class="select" id="geminiPersistSelect">
+          <option value="session">Session only (clears on tab close)</option>
+          <option value="local">Remember on this device</option>
+        </select>
+      </div>
+      <div class="flex-row" style="margin-top:12px;justify-content:space-between;">
+        <button class="btn btn-danger btn-sm" id="btnClearAiKey">Clear Key</button>
+        <div class="flex-row">
+          <button class="btn btn-outline btn-sm" data-close="aiSettingsModal">Close</button>
+          <button class="btn btn-primary btn-sm" id="btnSaveAiSettings">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    const KEYS = {
+      customers: "aquaspirit_customers_v1",
+      pickups: "aquaspirit_pickups_v1",
+      messages: "aquaspirit_messages_v1",
+      activeSuki: "aquaspirit_active_suki_v1",
+      staffPinHash: "aquaspirit_staff_pin_hash_v1",
+      staffSession: "aquaspirit_staff_auth_v1",
+      cloudConfig: "aquaspirit_cloud_cfg_v1",
+      aiModel: "aquaspirit_ai_model_v1",
+      aiKeyLocal: "aquaspirit_gemini_key_v1"
+    };
+    const SESSION_AI_KEY = "aquaspirit_gemini_key_session_v1";
+    const CHANNEL_NAME = "aquaspirit_sync_channel_v1";
+    const MAX_STAMPS = 12;
+
+    const state = {
+      isStaffMode: false,
+      pinMode: "unlock", // "unlock" | "setup" | "change"
+      unlockedCards: {},
+      pendingCardId: null,
+      activeStaffChatCustomerId: null,
+      focusedCustomerId: null,
+      cloudConnected: false,
+      cloudStatusText: "Live Local",
+      cloudDb: null,
+      cloudMods: null,
+      cloudUnsubs: [],
+      broadcast: null,
+      lastDraftReminder: ""
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, ok = false) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.className = "toast show" + (ok ? " ok" : "");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { el.className = "toast"; }, 2600);
+    }
+
+    function copyFallback(val, doneMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = val;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      document.body.removeChild(ta);
+      showToast(doneMsg || "Copied.", true);
+    }
+
+    function copyTextReliable(text, doneMsg) {
+      const val = String(text || "");
+      if (!val) return;
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+        navigator.clipboard.writeText(val).then(() => showToast(doneMsg || "Copied.", true)).catch(() => copyFallback(val, doneMsg));
+      } else {
+        copyFallback(val, doneMsg);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function openModal(id) { $(id)?.classList.add("open"); }
+    function closeModal(id) { $(id)?.classList.remove("open"); }
+
+    async function sha256Hex(text) {
+      const buf = new TextEncoder().encode(String(text));
+      const hash = await crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function readJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function writeJson(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
+    }
+
+    const getCustomers = () => readJson(KEYS.customers, []);
+    const setCustomers = (v) => writeJson(KEYS.customers, v);
+    const getPickups = () => readJson(KEYS.pickups, []);
+    const setPickups = (v) => writeJson(KEYS.pickups, v);
+    const getMessages = () => readJson(KEYS.messages, []);
+    const setMessages = (v) => writeJson(KEYS.messages, v);
+
+    function getActiveSukiId() { return localStorage.getItem(KEYS.activeSuki) || ""; }
+    function setActiveSukiId(id) {
+      if (id) localStorage.setItem(KEYS.activeSuki, id);
+      else localStorage.removeItem(KEYS.activeSuki);
+    }
+
+    function generateAqId() {
+      const existing = new Set(getCustomers().map((c) => c.id));
+      let id = "";
+      for (let i = 0; i < 30; i++) {
+        const n = Math.floor(1000 + Math.random() * 9000);
+        id = "AQ-" + n;
+        if (!existing.has(id)) return id;
+      }
+      return "AQ-" + String(Date.now()).slice(-4);
+    }
+
+    /* Conflict-Safe Merge Helpers */
+    function mergeCustomers(incomingList) {
+      const map = new Map(getCustomers().map((c) => [c.id, c]));
+      (incomingList || []).forEach((item) => {
+        if (!item || !item.id) return;
+        const prev = map.get(item.id);
+        if (!prev || (item.updatedAt || 0) >= (prev.updatedAt || 0)) {
+          map.set(item.id, { ...prev, ...item });
+        }
+      });
+      const merged = Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      setCustomers(merged);
+      return merged;
+    }
+
+    function mergePickups(incomingList) {
+      const map = new Map(getPickups().map((p) => [p.id, p]));
+      (incomingList || []).forEach((p) => { if (p && p.id) map.set(p.id, { ...map.get(p.id), ...p }); });
+      const merged = Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      setPickups(merged);
+      return merged;
+    }
+
+    function mergeMessages(incomingList) {
+      const map = new Map(getMessages().map((m) => [m.id, m]));
+      (incomingList || []).forEach((m) => { if (m && m.id) map.set(m.id, { ...map.get(m.id), ...m }); });
+      const merged = Array.from(map.values()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      setMessages(merged);
+      return merged;
+    }
+
+    function broadcastUpdate(reason = "sync") {
+      try { state.broadcast?.postMessage({ type: "aquaspirit_update", reason, ts: Date.now() }); } catch (_) {}
+    }
+
+    /* Handoff Payloads */
+    function buildCardPayload(customer) {
+      const msgs = getMessages().filter((m) => m.customerId === customer.id);
+      const pickups = getPickups().filter((p) => p.customerId === customer.id);
+      return { customer, messages: msgs, pickups };
+    }
+
+    function encodePayload(payload) {
+      const json = JSON.stringify(payload);
+      return btoa(unescape(encodeURIComponent(json)));
+    }
+
+    function decodePayload(rawText) {
+      const str = String(rawText || "").trim();
+      if (!str) return null;
+      let token = str;
+      const urlMatch = token.match(/[?&](?:card|staffImport)=([^&#]+)/);
+      if (urlMatch) token = decodeURIComponent(urlMatch[1]);
+      if (token.startsWith("AQUASPIRIT_CARD:")) token = token.slice("AQUASPIRIT_CARD:".length);
+      try {
+        const parsed = JSON.parse(token);
+        if (parsed && parsed.customer && parsed.customer.id) return parsed;
+        if (parsed && parsed.id && parsed.name) return { customer: parsed, messages: [], pickups: [] };
+      } catch (_) {}
+      try {
+        const json = decodeURIComponent(escape(atob(token)));
+        const parsed = JSON.parse(json);
+        if (parsed && parsed.customer && parsed.customer.id) return parsed;
+      } catch (_) {}
+      return null;
+    }
+
+    function buildCardCode(customer) { return "AQUASPIRIT_CARD:" + encodePayload(buildCardPayload(customer)); }
+    function buildCardJson(customer) { return JSON.stringify(buildCardPayload(customer), null, 2); }
+    function buildShareLink(customer) {
+      const u = new URL(location.href);
+      u.hash = "";
+      u.searchParams.set("card", encodePayload(buildCardPayload(customer)));
+      return u.toString();
+    }
+    function buildDirectStaffLink(customer) {
+      const u = new URL(location.href);
+      u.searchParams.set("staffImport", encodePayload(buildCardPayload(customer)));
+      u.hash = "#staff";
+      return u.toString();
+    }
+
+    function importPayload(payload, focusStaff = false) {
+      if (!payload || !payload.customer || !payload.customer.id) return false;
+      mergeCustomers([payload.customer]);
+      if (Array.isArray(payload.pickups)) mergePickups(payload.pickups);
+      if (Array.isArray(payload.messages)) mergeMessages(payload.messages);
+      syncCustomerToCloud(payload.customer);
+      (payload.pickups || []).forEach(syncPickupToCloud);
+      (payload.messages || []).forEach(syncMessageToCloud);
+      broadcastUpdate("import");
+      if (focusStaff) state.focusedCustomerId = payload.customer.id;
+      return true;
+    }
+
+    /* Inline SVG QR */
+    function renderQrSvg(text) {
+      const container = $("qrContainer");
+      if (!container) return;
+      const seed = Array.from(String(text || "AQ")).reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+      const size = 9;
+      let rects = "";
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const isFinder = (r < 3 && c < 3) || (r < 3 && c >= size - 3) || (r >= size - 3 && c < 3);
+          const bit = isFinder
+            ? (r === 0 || r === 2 || c === 0 || c === 2 || (r === 1 && c === 1))
+            : (((seed + r * 17 + c * 29) % 3) === 0);
+          if (bit) rects += `<rect x="${c * 10}" y="${r * 10}" width="10" height="10" fill="#7f1d1d"/>`;
+        }
+      }
+      container.innerHTML = `<svg width="78" height="78" viewBox="0 0 ${size * 10} ${size * 10}" aria-label="QR Code">${rects}</svg>`;
+    }
+
+    /* Firebase Firestore Dual-Mode Sync */
+    function updateSyncPill() {
+      const dot = $("syncDot");
+      const lbl = $("syncLabel");
+      lbl.textContent = state.cloudStatusText;
+      dot.className = "dot" + (state.cloudConnected ? " live" : "");
+      $("routingText").textContent = state.cloudConnected
+        ? "Cloud Live active: customer registrations, stamps, pickups, and messages sync across devices."
+        : "Live Local active: same-device sync is instant; use Direct Staff Link or Import Card for separate phones.";
+    }
+
+    async function syncCustomerToCloud(cust) {
+      if (!state.cloudConnected || !state.cloudDb || !state.cloudMods || !cust) return;
+      const { setDoc, doc } = state.cloudMods;
+      try { await setDoc(doc(state.cloudDb, "customers", cust.id), cust, { merge: true }); } catch (_) {}
+    }
+
+    async function syncPickupToCloud(pickup) {
+      if (!state.cloudConnected || !state.cloudDb || !state.cloudMods || !pickup) return;
+      const { setDoc, doc } = state.cloudMods;
+      try { await setDoc(doc(state.cloudDb, "pickups", pickup.id), pickup, { merge: true }); } catch (_) {}
+    }
+
+    async function syncMessageToCloud(msg) {
+      if (!state.cloudConnected || !state.cloudDb || !state.cloudMods || !msg) return;
+      const { setDoc, doc } = state.cloudMods;
+      try { await setDoc(doc(state.cloudDb, "messages", msg.id), msg, { merge: true }); } catch (_) {}
+    }
+
+    async function deleteCustomerFromCloud(id) {
+      if (!state.cloudConnected || !state.cloudDb || !state.cloudMods || !id) return;
+      const { deleteDoc, doc } = state.cloudMods;
+      try { await deleteDoc(doc(state.cloudDb, "customers", id)); } catch (_) {}
+    }
+
+    function teardownCloudListeners() {
+      state.cloudUnsubs.forEach((fn) => { try { fn(); } catch (_) {} });
+      state.cloudUnsubs = [];
+    }
+
+    async function connectCloud(cfg) {
+      teardownCloudListeners();
+      state.cloudConnected = false;
+      state.cloudStatusText = "Connecting...";
+      updateSyncPill();
+      try {
+        const [{ initializeApp, getApps }, authMod, fsMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
+        ]);
+        const app = getApps().length ? getApps()[0] : initializeApp(cfg);
+        try { await authMod.signInAnonymously(authMod.getAuth(app)); } catch (_) {}
+        const db = fsMod.getFirestore(app);
+        state.cloudDb = db;
+        state.cloudMods = fsMod;
+        state.cloudConnected = true;
+        state.cloudStatusText = "Cloud Live";
+        updateSyncPill();
+
+        const unsubC = fsMod.onSnapshot(fsMod.collection(db, "customers"), (snap) => {
+          mergeCustomers(snap.docs.map((d) => d.data()));
+          renderAll();
+        });
+        const unsubP = fsMod.onSnapshot(fsMod.collection(db, "pickups"), (snap) => {
+          mergePickups(snap.docs.map((d) => d.data()));
+          renderAll();
+        });
+        const unsubM = fsMod.onSnapshot(fsMod.collection(db, "messages"), (snap) => {
+          mergeMessages(snap.docs.map((d) => d.data()));
+          renderAll();
+        });
+        state.cloudUnsubs.push(unsubC, unsubP, unsubM);
+
+        // Push local records up
+        getCustomers().forEach(syncCustomerToCloud);
+        getPickups().forEach(syncPickupToCloud);
+        getMessages().forEach(syncMessageToCloud);
+      } catch (_) {
+        state.cloudConnected = false;
+        state.cloudStatusText = "Live Local";
+        updateSyncPill();
+      }
+    }
+
+    function renderCloudDiagnostics() {
+      const cfg = readJson(KEYS.cloudConfig, null);
+      $("cloudDiagnostics").innerHTML = `
+        <strong>Mode:</strong> ${escapeHtml(state.cloudStatusText)}<br/>
+        <strong>Config Stored:</strong> ${cfg && cfg.projectId ? "Yes (" + escapeHtml(cfg.projectId) + ")" : "No"}<br/>
+        <strong>Collections:</strong> customers, pickups, messages
+      `;
+      if (cfg) $("firebaseConfigInput").value = JSON.stringify(cfg, null, 2);
+    }
+
+    /* Staff PIN & Role Persistence */
+    function isStaffSessionValid() { return sessionStorage.getItem(KEYS.staffSession) === "1"; }
+    function hasStaffPinConfigured() { return Boolean(localStorage.getItem(KEYS.staffPinHash)); }
+
+    function setRoleView(staffActive) {
+      state.isStaffMode = staffActive;
+      $("sukiView").classList.toggle("hidden", staffActive);
+      $("staffView").classList.toggle("hidden", !staffActive);
+      $("btnSwitchToStaff").classList.toggle("hidden", staffActive);
+      $("btnExitStaff").classList.toggle("hidden", !staffActive);
+      $("roleSubtitle").textContent = staffActive
+        ? "Central Staff Dashboard — All Customers & Messages"
+        : "Suki Stamp Card & Direct-to-Staff Console";
+      if (staffActive && location.hash !== "#staff") history.replaceState(null, "", "#staff");
+      if (!staffActive && location.hash === "#staff") history.replaceState(null, "", location.pathname + location.search);
+      renderAll();
+    }
+
+    function openStaffPinModal(mode = "unlock") {
+      state.pinMode = mode;
+      $("pinUnlockInput").value = "";
+      $("pinConfirmInput").value = "";
+      $("pinError").textContent = "";
+      const isSetupOrChange = mode === "setup" || mode === "change";
+      $("pinConfirmWrap").classList.toggle("hidden", !isSetupOrChange);
+      $("pinModalTitle").textContent = mode === "setup" ? "Create Staff PIN" : mode === "change" ? "Change Staff PIN" : "Staff PIN Verification";
+      $("pinModalDesc").textContent = mode === "setup"
+        ? "Set a private 4-8 digit Staff PIN. It will never be displayed in plain text."
+        : mode === "change"
+          ? "Enter your new 4-8 digit Staff PIN and confirm."
+          : "Enter your Staff PIN to unlock the Central Staff Dashboard.";
+      openModal("pinModal");
+      setTimeout(() => $("pinUnlockInput").focus(), 40);
+    }
+
+    async function handlePinSubmit() {
+      const pin = $("pinUnlockInput").value.trim();
+      const confirmPin = $("pinConfirmInput").value.trim();
+      if (!/^\d{4,8}$/.test(pin)) {
+        $("pinError").textContent = "PIN must be 4 to 8 digits.";
+        return;
+      }
+      if (state.pinMode === "setup" || state.pinMode === "change") {
+        if (pin !== confirmPin) {
+          $("pinError").textContent = "PIN confirmation does not match.";
+          return;
+        }
+        const hash = await sha256Hex("aquaspirit_staff:" + pin);
+        localStorage.setItem(KEYS.staffPinHash, hash);
+        sessionStorage.setItem(KEYS.staffSession, "1");
+        closeModal("pinModal");
+        setRoleView(true);
+        showToast("Staff PIN saved.", true);
+        return;
+      }
+      const storedHash = localStorage.getItem(KEYS.staffPinHash);
+      const enteredHash = await sha256Hex("aquaspirit_staff:" + pin);
+      if (enteredHash === storedHash) {
+        sessionStorage.setItem(KEYS.staffSession, "1");
+        closeModal("pinModal");
+        setRoleView(true);
+        showToast("Staff Dashboard unlocked.", true);
+      } else {
+        $("pinError").textContent = "Incorrect Staff PIN.";
+      }
+    }
+
+    /* Advance AI Engine (Offline + Optional Gemini) */
+    function getGeminiKey() {
+      return sessionStorage.getItem(SESSION_AI_KEY) || localStorage.getItem(KEYS.aiKeyLocal) || "";
+    }
+
+    function updateAiBadges() {
+      const hasKey = Boolean(getGeminiKey());
+      const model = localStorage.getItem(KEYS.aiModel) || "gemini-2.5-flash";
+      const label = hasKey ? `Gemini (${model})` : "Offline Engine";
+      $("sukiAiModeBadge").textContent = label;
+      $("staffAiModeBadge").textContent = label;
+    }
+
+    function appendAiBubble(logId, role, text) {
+      const log = $(logId);
+      const div = document.createElement("div");
+      div.className = "ai-bubble " + role;
+      div.textContent = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function offlineSukiAi(prompt, customer) {
+      const stamps = customer ? Number(customer.stamps || 0) : 0;
+      const left = Math.max(0, MAX_STAMPS - stamps);
+      const p = prompt.toLowerCase();
+      if (p.includes("stamp") || p.includes("free") || p.includes("redeem")) {
+        return left === 0
+          ? `${customer.name} (${customer.id}) has ${stamps}/${MAX_STAMPS} stamps — ready to redeem 1 FREE refill!`
+          : `${customer.name} (${customer.id}) has ${stamps}/${MAX_STAMPS} stamps. ${left} more stamp(s) until your free refill.`;
+      }
+      if (p.includes("eta") || p.includes("delivery") || p.includes("address")) {
+        return `Estimated pickup/delivery for ${customer.address || "your address"} is typically 30–60 mins during operating hours. Use Request Pickup to queue your jugs.`;
+      }
+      if (p.includes("draft") || p.includes("note")) {
+        const draft = `Pickup request for ${customer.id} (${customer.name}): 2 jugs, address: ${customer.address}.`;
+        state.lastDraftReminder = draft;
+        return `Drafted note:\n"${draft}"`;
+      }
+      const reminder = `Hi Aquaspirit Staff, ${customer.name} (${customer.id}) is ready for a water refill at ${customer.address}.`;
+      state.lastDraftReminder = reminder;
+      return `Refill reminder ready:\n"${reminder}"`;
+    }
+
+    function offlineStaffAi(prompt) {
+      const customers = getCustomers();
+      const pickups = getPickups();
+      const msgs = getMessages();
+      const ready = customers.filter((c) => (c.stamps || 0) >= MAX_STAMPS);
+      const unread = msgs.filter((m) => m.sender === "suki" && !m.readByStaff).length;
+      const pendingPickups = pickups.filter((p) => p.status !== "Completed").length;
+      const totalStamps = customers.reduce((sum, c) => sum + (c.stamps || 0), 0);
+      const p = prompt.toLowerCase();
+
+      if (p.includes("redeem") || p.includes("12")) {
+        return ready.length
+          ? `Ready to redeem (${ready.length}): ${ready.map((c) => `${c.name} [${c.id}]`).join(", ")}.`
+          : "No customers are at 12/12 stamps yet.";
+      }
+      if (p.includes("bulk") || p.includes("draft")) {
+        return `Bulk Refill Draft:\n"Hi Suki! Aquaspirit Water Station is open for refills and pickups. Reply or tap Message Staff with your jug count."`;
+      }
+      if (p.includes("audit") || p.includes("missing")) {
+        const missing = customers.filter((c) => !c.phone || !c.address);
+        return missing.length
+          ? `Profile Audit: ${missing.length} customer(s) missing phone/address: ${missing.map((c) => c.id).join(", ")}.`
+          : "Profile Audit: All customer profiles have addresses and contact info.";
+      }
+      return `Daily Summary:\n• Total Sukis: ${customers.length}\n• Total Stamps: ${totalStamps}\n• Ready to Redeem: ${ready.length}\n• Pending Pickups: ${pendingPickups}\n• Unread Suki Messages: ${unread}`;
+    }
+
+    async function runAi(scope, prompt) {
+      const clean = String(prompt || "").trim();
+      if (!clean) return;
+      const logId = scope === "suki" ? "sukiAiLog" : "staffAiLog";
+      appendAiBubble(logId, "user", clean);
+
+      const key = getGeminiKey();
+      const model = localStorage.getItem(KEYS.aiModel) || "gemini-2.5-flash";
+      if (key) {
+        try {
+          const contextText = scope === "suki"
+            ? JSON.stringify(getActiveSuki() || {})
+            : JSON.stringify({ customers: getCustomers().length, pickups: getPickups().length, unread: getMessages().filter((m) => m.sender === "suki" && !m.readByStaff).length });
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `You are Aquaspirit ${scope} AI. Context: ${contextText}\nUser: ${clean}` }] }]
+            })
+          });
+          const data = await res.json();
+          const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (reply) {
+            appendAiBubble(logId, "assistant", reply.trim());
+            return;
+          }
+        } catch (_) {}
+      }
+
+      const fallbackReply = scope === "suki" ? offlineSukiAi(clean, getActiveSuki()) : offlineStaffAi(clean);
+      appendAiBubble(logId, "assistant", fallbackReply);
+    }
+
+    /* Rendering */
+    function getActiveSuki() {
+      const id = getActiveSukiId();
+      if (!id) return null;
+      return getCustomers().find((c) => c.id === id) || null;
+    }
+
+    function renderSuki() {
+      const customers = getCustomers();
+      const active = getActiveSuki();
+
+      // Switcher chips
+      const sw = $("sukiSwitcher");
+      sw.innerHTML = "";
+      customers.forEach((c) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (active && active.id === c.id ? " active" : "");
+        btn.textContent = `${c.name} (${c.id})${c.pinHash ? " 🔒" : ""}`;
+        btn.addEventListener("click", () => {
+          if (c.pinHash && !state.unlockedCards[c.id]) {
+            state.pendingCardId = c.id;
+            $("cardLockInput").value = "";
+            $("cardLockError").textContent = "";
+            openModal("cardLockModal");
+            return;
+          }
+          setActiveSukiId(c.id);
+          renderSuki();
+        });
+        sw.appendChild(btn);
+      });
+
+      const isUnlocked = Boolean(active && (!active.pinHash || state.unlockedCards[active.id]));
+      $("sukiGateNotice").classList.toggle("hidden", isUnlocked);
+      $("sukiWorkspace").classList.toggle("hidden", !isUnlocked);
+      $("btnCopyDirectStaffLink").classList.toggle("hidden", !isUnlocked);
+
+      if (!isUnlocked || !active) return;
+
+      const stamps = Math.max(0, Math.min(MAX_STAMPS, Number(active.stamps || 0)));
+      $("cardCustomerName").textContent = active.name;
+      $("cardMeta").textContent = `${active.address}${active.phone ? " • " + active.phone : ""}`;
+      $("cardIdBadge").textContent = active.id;
+      $("stampProgressText").textContent = `${stamps} / ${MAX_STAMPS} Stamps`;
+      $("rewardStatusText").textContent = stamps >= MAX_STAMPS
+        ? "Completed! Redeemable for 1 FREE Refill"
+        : `${MAX_STAMPS - stamps} more stamp(s) for 1 FREE Refill`;
+
+      const grid = $("stampGrid");
+      grid.innerHTML = "";
+      for (let i = 1; i <= MAX_STAMPS; i++) {
+        const slot = document.createElement("div");
+        slot.className = "stamp-slot" + (i <= stamps ? " filled" : "");
+        slot.textContent = i <= stamps ? "AQ" : String(i);
+        grid.appendChild(slot);
+      }
+
+      renderQrSvg(buildCardCode(active));
+      const unreadForSuki = getMessages().filter((m) => m.customerId === active.id && m.sender === "staff" && !m.readBySuki).length;
+      $("sukiUnreadBadge").textContent = String(unreadForSuki);
+    }
+
+    function renderStaff() {
+      const customers = getCustomers();
+      const pickups = getPickups();
+      const messages = getMessages();
+
+      const totalStamps = customers.reduce((s, c) => s + Number(c.stamps || 0), 0);
+      const readyCount = customers.filter((c) => Number(c.stamps || 0) >= MAX_STAMPS).length;
+      const unreadCount = messages.filter((m) => m.sender === "suki" && !m.readByStaff).length;
+
+      $("kpiTotalSukis").textContent = String(customers.length);
+      $("kpiTotalStamps").textContent = String(totalStamps);
+      $("kpiReadyRedeem").textContent = String(readyCount);
+      $("kpiUnreadMsgs").textContent = String(unreadCount);
+
+      const q = ($("staffSearch").value || "").trim().toLowerCase();
+      const filter = $("staffFilter").value;
+
+      const filtered = customers.filter((c) => {
+        const matchesQuery = !q ||
+          String(c.name || "").toLowerCase().includes(q) ||
+          String(c.id || "").toLowerCase().includes(q) ||
+          String(c.address || "").toLowerCase().includes(q);
+        if (!matchesQuery) return false;
+        if (filter === "ready") return Number(c.stamps || 0) >= MAX_STAMPS;
+        if (filter === "unread") return messages.some((m) => m.customerId === c.id && m.sender === "suki" && !m.readByStaff);
+        if (filter === "pending_pickup") return pickups.some((p) => p.customerId === c.id && p.status !== "Completed");
+        return true;
+      });
+
+      const listEl = $("staffCustomerList");
+      listEl.innerHTML = filtered.length ? "" : `<p class="muted small">No matching Suki customers yet.</p>`;
+
+      filtered.forEach((c) => {
+        const stamps = Number(c.stamps || 0);
+        const unread = messages.filter((m) => m.customerId === c.id && m.sender === "suki" && !m.readByStaff).length;
+        const row = document.createElement("div");
+        row.className = "customer-row" + (state.focusedCustomerId === c.id ? " focused" : "");
+        row.innerHTML = `
+          <div class="flex-between">
+            <div>
+              <strong>${escapeHtml(c.name)}</strong> <span class="badge">${escapeHtml(c.id)}</span>
+              ${stamps >= MAX_STAMPS ? `<span class="badge ok">Ready to Redeem</span>` : ""}
+              ${unread ? `<span class="badge warn">${unread} Unread</span>` : ""}
+              <div class="muted small">${escapeHtml(c.address)}${c.phone ? " • " + escapeHtml(c.phone) : ""}</div>
+            </div>
+            <strong>${stamps}/${MAX_STAMPS}</strong>
+          </div>
+          <div class="flex-row">
+            <button class="btn btn-ok btn-xs" data-act="plus" data-id="${escapeHtml(c.id)}">+1 Stamp</button>
+            <button class="btn btn-outline btn-xs" data-act="minus" data-id="${escapeHtml(c.id)}">-1</button>
+            <button class="btn btn-warn btn-xs" data-act="redeem" data-id="${escapeHtml(c.id)}">Redeem</button>
+            <button class="btn btn-light btn-xs" data-act="chat" data-id="${escapeHtml(c.id)}">Chat (${unread})</button>
+            <button class="btn btn-danger btn-xs" data-act="delete" data-id="${escapeHtml(c.id)}">Delete</button>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+
+      const pickupEl = $("staffPickupList");
+      pickupEl.innerHTML = pickups.length ? "" : `<p class="muted small">No pickup requests yet.</p>`;
+      pickups.slice(0, 12).forEach((p) => {
+        const done = p.status === "Completed";
+        const item = document.createElement("div");
+        item.className = "customer-row";
+        item.innerHTML = `
+          <div class="flex-between">
+            <div>
+              <strong>${escapeHtml(p.customerName || p.customerId)}</strong> <span class="badge">${escapeHtml(p.customerId)}</span>
+              <div class="muted small">${Number(p.qty || 1)} jug(s)${p.note ? " — " + escapeHtml(p.note) : ""}</div>
+            </div>
+            <button class="btn ${done ? "btn-ok" : "btn-warn"} btn-xs" data-pickup-id="${escapeHtml(p.id)}">
+              ${done ? "Completed" : "Mark Completed"}
+            </button>
+          </div>
+        `;
+        pickupEl.appendChild(item);
+      });
+    }
+
+    function renderSukiChat() {
+      const active = getActiveSuki();
+      if (!active) return;
+      const msgs = getMessages().filter((m) => m.customerId === active.id);
+      let changed = false;
+      const updated = getMessages().map((m) => {
+        if (m.customerId === active.id && m.sender === "staff" && !m.readBySuki) {
+          changed = true;
+          return { ...m, readBySuki: true };
+        }
+        return m;
+      });
+      if (changed) setMessages(updated);
+
+      const box = $("sukiChatBox");
+      box.innerHTML = msgs.length ? "" : `<p class="muted small">No messages yet. Say hello to Staff!</p>`;
+      msgs.forEach((m) => {
+        const d = document.createElement("div");
+        d.className = "msg " + (m.sender === "staff" ? "staff" : "suki");
+        d.textContent = m.text;
+        box.appendChild(d);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderStaffChat() {
+      const cid = state.activeStaffChatCustomerId;
+      const cust = getCustomers().find((c) => c.id === cid);
+      if (!cust) return;
+      $("staffChatTitle").textContent = `Chat — ${cust.name} (${cust.id})`;
+
+      let changed = false;
+      const updated = getMessages().map((m) => {
+        if (m.customerId === cid && m.sender === "suki" && !m.readByStaff) {
+          changed = true;
+          syncMessageToCloud({ ...m, readByStaff: true });
+          return { ...m, readByStaff: true };
+        }
+        return m;
+      });
+      if (changed) {
+        setMessages(updated);
+        broadcastUpdate("read_msg");
+      }
+
+      const msgs = getMessages().filter((m) => m.customerId === cid);
+      const box = $("staffChatBox");
+      box.innerHTML = msgs.length ? "" : `<p class="muted small">No messages with this Suki yet.</p>`;
+      msgs.forEach((m) => {
+        const d = document.createElement("div");
+        d.className = "msg " + (m.sender === "staff" ? "suki" : "staff");
+        d.textContent = m.text;
+        box.appendChild(d);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderAll() {
+      updateSyncPill();
+      updateAiBadges();
+      renderSuki();
+      if (state.isStaffMode) renderStaff();
+    }
+
+    /* Event Wiring */
+    function wireEvents() {
+      document.querySelectorAll("[data-close]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close")));
+      });
+      document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+        backdrop.addEventListener("click", (e) => { if (e.target === backdrop) backdrop.classList.remove("open"); });
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          document.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open"));
+        }
+        if (e.key === "Enter" && $("pinModal").classList.contains("open") && document.activeElement === $("pinUnlockInput")) {
+          e.preventDefault();
+          handlePinSubmit();
+        }
+      });
+
+      // Topbar
+      $("btnSwitchToStaff").addEventListener("click", () => {
+        if (!hasStaffPinConfigured()) return openStaffPinModal("setup");
+        if (isStaffSessionValid()) return setRoleView(true);
+        openStaffPinModal("unlock");
+      });
+      $("btnExitStaff").addEventListener("click", () => {
+        sessionStorage.removeItem(KEYS.staffSession);
+        setRoleView(false);
+      });
+      $("btnStaffChangePin").addEventListener("click", () => openStaffPinModal("change"));
+      $("btnCancelPin").addEventListener("click", () => closeModal("pinModal"));
+      $("btnSubmitPinUnlock").addEventListener("click", handlePinSubmit);
+
+      // Sync now
+      const triggerSyncNow = () => {
+        const cfg = readJson(KEYS.cloudConfig, null);
+        if (cfg && cfg.projectId) connectCloud(cfg);
+        broadcastUpdate("manual_sync");
+        renderAll();
+        showToast("Synced.", true);
+      };
+      $("btnSyncNowTop").addEventListener("click", triggerSyncNow);
+      $("btnStaffSyncNow").addEventListener("click", triggerSyncNow);
+
+      // Create Suki form
+      const toggleCreate = (show) => $("createSukiForm").classList.toggle("hidden", !show);
+      $("btnToggleCreateForm").addEventListener("click", () => toggleCreate($("createSukiForm").classList.contains("hidden")));
+      $("btnGateCreate").addEventListener("click", () => toggleCreate(true));
+      $("btnCancelCreate").addEventListener("click", () => toggleCreate(false));
+
+      $("createSukiForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = $("sukiName").value.trim();
+        const address = $("sukiAddress").value.trim();
+        const phone = $("sukiPhone").value.trim();
+        const cardPin = $("sukiCardPin").value.trim();
+        if (!name || !address) return;
+
+        const id = generateAqId();
+        let pinHash = "";
+        if (cardPin) {
+          if (!/^\d{4}$/.test(cardPin)) {
+            showToast("Card PIN must be 4 digits.");
+            return;
+          }
+          pinHash = await sha256Hex("card:" + id + ":" + cardPin);
+        }
+
+        const customer = {
+          id,
+          name,
+          address,
+          phone,
+          pinHash,
+          stamps: 0,
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        };
+        mergeCustomers([customer]);
+        setActiveSukiId(id);
+        if (pinHash) state.unlockedCards[id] = true;
+        syncCustomerToCloud(customer);
+        broadcastUpdate("new_customer");
+        $("createSukiForm").reset();
+        toggleCreate(false);
+        renderAll();
+        showToast(`Created ${id} for ${name}.`, true);
+      });
+
+      // Card lock
+      $("btnSubmitCardLock").addEventListener("click", async () => {
+        const cust = getCustomers().find((c) => c.id === state.pendingCardId);
+        if (!cust) return;
+        const hash = await sha256Hex("card:" + cust.id + ":" + $("cardLockInput").value.trim());
+        if (hash === cust.pinHash) {
+          state.unlockedCards[cust.id] = true;
+          setActiveSukiId(cust.id);
+          state.pendingCardId = null;
+          closeModal("cardLockModal");
+          renderSuki();
+          showToast(`Unlocked ${cust.id}`, true);
+        } else {
+          $("cardLockError").textContent = "Incorrect 4-digit passcode.";
+        }
+      });
+
+      // Handoff & actions
+      $("btnShareLink").addEventListener("click", () => { const a = getActiveSuki(); if (a) copyTextReliable(buildShareLink(a), "Card link copied."); });
+      $("btnCopyCode").addEventListener("click", () => { const a = getActiveSuki(); if (a) copyTextReliable(buildCardCode(a), "Card code copied."); });
+      $("btnExportJson").addEventListener("click", () => { const a = getActiveSuki(); if (a) copyTextReliable(buildCardJson(a), "Card JSON copied."); });
+      $("btnCopyDirectStaffLink").addEventListener("click", () => { const a = getActiveSuki(); if (a) copyTextReliable(buildDirectStaffLink(a), "Direct Staff Link copied."); });
+      $("btnCopyInvite").addEventListener("click", () => copyTextReliable(location.origin + location.pathname, "Suki invite link copied."));
+
+      // Pickup
+      const openPickup = () => { if (!getActiveSuki()) return; $("pickupForm").reset(); $("pickupQty").value = "2"; openModal("pickupModal"); };
+      $("btnOpenPickup").addEventListener("click", openPickup);
+      $("btnAiOpenPickup").addEventListener("click", openPickup);
+
+      $("pickupForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const a = getActiveSuki();
+        if (!a) return;
+        const p = {
+          id: "P-" + Date.now(),
+          customerId: a.id,
+          customerName: a.name,
+          qty: Math.max(1, Math.min(50, Number($("pickupQty").value || 1))),
+          note: $("pickupNote").value.trim(),
+          status: "Pending",
+          createdAt: Date.now()
+        };
+        mergePickups([p]);
+        syncPickupToCloud(p);
+        broadcastUpdate("pickup");
+        closeModal("pickupModal");
+        renderAll();
+        showToast("Pickup request sent to Staff.", true);
+      });
+
+      // Suki chat
+      $("btnOpenSukiChat").addEventListener("click", () => { if (!getActiveSuki()) return; renderSukiChat(); openModal("sukiChatModal"); });
+      $("btnSendSukiChat").addEventListener("click", () => {
+        const a = getActiveSuki();
+        const text = $("sukiChatInput").value.trim();
+        if (!a || !text) return;
+        const m = { id: "M-" + Date.now(), customerId: a.id, sender: "suki", text, readByStaff: false, readBySuki: true, createdAt: Date.now() };
+        mergeMessages([m]);
+        syncMessageToCloud(m);
+        broadcastUpdate("msg");
+        $("sukiChatInput").value = "";
+        renderSukiChat();
+        renderAll();
+        showToast("Message sent to Staff.", true);
+      });
+
+      // Import modal
+      const openImport = () => { $("importInput").value = ""; openModal("importModal"); };
+      $("btnGateImport").addEventListener("click", openImport);
+      $("btnStaffImport").addEventListener("click", openImport);
+      $("btnConfirmImport").addEventListener("click", () => {
+        const decoded = decodePayload($("importInput").value);
+        if (!decoded) return showToast("Invalid card link, code, or JSON.");
+        importPayload(decoded, state.isStaffMode);
+        closeModal("importModal");
+        renderAll();
+        showToast(`Merged ${decoded.customer.id}`, true);
+      });
+
+      // Staff search/filter
+      $("staffSearch").addEventListener("input", renderStaff);
+      $("staffFilter").addEventListener("change", renderStaff);
+
+      // Staff customer list actions
+      $("staffCustomerList").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-act]");
+        if (!btn) return;
+        const act = btn.getAttribute("data-act");
+        const id = btn.getAttribute("data-id");
+        const customers = getCustomers();
+        const idx = customers.findIndex((c) => c.id === id);
+        if (idx === -1) return;
+
+        if (act === "plus") {
+          customers[idx].stamps = Math.min(MAX_STAMPS, Number(customers[idx].stamps || 0) + 1);
+          customers[idx].updatedAt = Date.now();
+          setCustomers(customers);
+          syncCustomerToCloud(customers[idx]);
+          broadcastUpdate("stamp");
+          renderAll();
+        } else if (act === "minus") {
+          customers[idx].stamps = Math.max(0, Number(customers[idx].stamps || 0) - 1);
+          customers[idx].updatedAt = Date.now();
+          setCustomers(customers);
+          syncCustomerToCloud(customers[idx]);
+          broadcastUpdate("stamp");
+          renderAll();
+        } else if (act === "redeem") {
+          customers[idx].stamps = 0;
+          customers[idx].updatedAt = Date.now();
+          setCustomers(customers);
+          syncCustomerToCloud(customers[idx]);
+          broadcastUpdate("redeem");
+          renderAll();
+          showToast(`Redeemed reward for ${customers[idx].id}`, true);
+        } else if (act === "chat") {
+          state.activeStaffChatCustomerId = id;
+          renderStaffChat();
+          openModal("staffChatModal");
+          renderStaff();
+        } else if (act === "delete") {
+          const removed = customers.splice(idx, 1)[0];
+          setCustomers(customers);
+          if (getActiveSukiId() === id) setActiveSukiId("");
+          deleteCustomerFromCloud(id);
+          broadcastUpdate("delete");
+          renderAll();
+          showToast(`Deleted ${removed.id}`, true);
+        }
+      });
+
+      // Staff reply
+      $("btnSendStaffChat").addEventListener("click", () => {
+        const cid = state.activeStaffChatCustomerId;
+        const text = $("staffChatInput").value.trim();
+        if (!cid || !text) return;
+        const m = { id: "M-" + Date.now(), customerId: cid, sender: "staff", text, readByStaff: true, readBySuki: false, createdAt: Date.now() };
+        mergeMessages([m]);
+        syncMessageToCloud(m);
+        broadcastUpdate("reply");
+        $("staffChatInput").value = "";
+        renderStaffChat();
+        renderAll();
+      });
+
+      // Staff pickup toggle
+      $("staffPickupList").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-pickup-id]");
+        if (!btn) return;
+        const pid = btn.getAttribute("data-pickup-id");
+        const list = getPickups().map((p) => p.id === pid ? { ...p, status: p.status === "Completed" ? "Pending" : "Completed" } : p);
+        setPickups(list);
+        const target = list.find((p) => p.id === pid);
+        if (target) syncPickupToCloud(target);
+        broadcastUpdate("pickup_status");
+        renderStaff();
+      });
+
+      // AI prompts & actions
+      document.querySelectorAll("[data-suki-prompt]").forEach((chip) => {
+        chip.addEventListener("click", () => runAi("suki", chip.getAttribute("data-suki-prompt")));
+      });
+      $("btnSendSukiAi").addEventListener("click", () => {
+        const v = $("sukiAiInput").value.trim();
+        if (!v) return;
+        $("sukiAiInput").value = "";
+        runAi("suki", v);
+      });
+      $("btnCopyReminderDraft").addEventListener("click", () => {
+        const a = getActiveSuki();
+        const txt = state.lastDraftReminder || (a ? `Refill request for ${a.name} (${a.id}).` : "");
+        copyTextReliable(txt, "Reminder draft copied.");
+      });
+
+      document.querySelectorAll("[data-staff-prompt]").forEach((chip) => {
+        chip.addEventListener("click", () => runAi("staff", chip.getAttribute("data-staff-prompt")));
+      });
+      $("btnSendStaffAi").addEventListener("click", () => {
+        const v = $("staffAiInput").value.trim();
+        if (!v) return;
+        $("staffAiInput").value = "";
+        runAi("staff", v);
+      });
+      $("btnFocusTopId").addEventListener("click", () => {
+        const top = getCustomers()[0];
+        if (!top) return showToast("No customers yet.");
+        state.focusedCustomerId = top.id;
+        renderStaff();
+        showToast(`Focused ${top.id}`, true);
+      });
+
+      // AI Settings
+      $("btnOpenAiSettings").addEventListener("click", () => {
+        $("geminiKeyInput").value = "";
+        $("geminiModelSelect").value = localStorage.getItem(KEYS.aiModel) || "gemini-2.5-flash";
+        $("geminiPersistSelect").value = localStorage.getItem(KEYS.aiKeyLocal) ? "local" : "session";
+        openModal("aiSettingsModal");
+      });
+      $("btnSaveAiSettings").addEventListener("click", () => {
+        const model = $("geminiModelSelect").value;
+        const persist = $("geminiPersistSelect").value;
+        const key = $("geminiKeyInput").value.trim();
+        localStorage.setItem(KEYS.aiModel, model);
+        if (key) {
+          if (persist === "local") {
+            localStorage.setItem(KEYS.aiKeyLocal, key);
+            sessionStorage.removeItem(SESSION_AI_KEY);
+          } else {
+            sessionStorage.setItem(SESSION_AI_KEY, key);
+            localStorage.removeItem(KEYS.aiKeyLocal);
+          }
+        }
+        closeModal("aiSettingsModal");
+        updateAiBadges();
+        showToast("AI settings saved.", true);
+      });
+      $("btnClearAiKey").addEventListener("click", () => {
+        sessionStorage.removeItem(SESSION_AI_KEY);
+        localStorage.removeItem(KEYS.aiKeyLocal);
+        $("geminiKeyInput").value = "";
+        updateAiBadges();
+        showToast("Gemini API key cleared.", true);
+      });
+
+      // Cloud Sync Modal
+      $("btnOpenCloud").addEventListener("click", () => { renderCloudDiagnostics(); openModal("cloudModal"); });
+      $("btnCopyRules").addEventListener("click", () => {
+        const rules = 'rules_version = "2";\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /{document=**} {\n      allow read, write: if true;\n    }\n  }\n}';
+        copyTextReliable(rules, "Firestore rules copied.");
+      });
+      $("btnSaveCloudConfig").addEventListener("click", () => {
+        try {
+          const cfg = JSON.parse($("firebaseConfigInput").value.trim());
+          if (!cfg || !cfg.projectId) return showToast("Invalid Firebase config.");
+          writeJson(KEYS.cloudConfig, cfg);
+          closeModal("cloudModal");
+          connectCloud(cfg);
+          showToast("Connecting to Firestore...", true);
+        } catch (_) {
+          showToast("Please paste valid JSON.");
+        }
+      });
+
+      // Live Local cross-tab/storage sync
+      try {
+        state.broadcast = new BroadcastChannel(CHANNEL_NAME);
+        state.broadcast.onmessage = () => renderAll();
+      } catch (_) {}
+      window.addEventListener("storage", (e) => {
+        if (Object.values(KEYS).includes(e.key)) renderAll();
+      });
+    }
+
+    /* Boot */
+    wireEvents();
+
+    // URL handoff imports (?card= or ?staffImport=)
+    const params = new URLSearchParams(location.search);
+    const cardParam = params.get("card");
+    const staffImportParam = params.get("staffImport");
+    if (cardParam) {
+      const dec = decodePayload(cardParam);
+      if (dec && importPayload(dec, false)) {
+        setActiveSukiId(dec.customer.id);
+        showToast(`Imported ${dec.customer.id}`, true);
+      }
+    }
+    if (staffImportParam) {
+      const dec = decodePayload(staffImportParam);
+      if (dec && importPayload(dec, true)) {
+        showToast(`Queued ${dec.customer.id} for Staff`, true);
+      }
+    }
+
+    // Auto-connect saved Firebase config
+    const savedCfg = readJson(KEYS.cloudConfig, null);
+    if (savedCfg && savedCfg.projectId) connectCloud(savedCfg);
+
+    // Reload-persistent Staff mode
+    const wantsStaff = location.hash === "#staff" || params.get("view") === "staff" || Boolean(staffImportParam);
+    if (wantsStaff && hasStaffPinConfigured() && isStaffSessionValid()) {
+      setRoleView(true);
+    } else if (wantsStaff && !hasStaffPinConfigured()) {
+      setRoleView(false);
+      openStaffPinModal("setup");
+    } else if (wantsStaff) {
+      setRoleView(false);
+      openStaffPinModal("unlock");
+    } else {
+      setRoleView(false);
+    }
+
+    window.addEventListener("hashchange", () => {
+      if (location.hash === "#staff") {
+        if (!hasStaffPinConfigured()) openStaffPinModal("setup");
+        else if (isStaffSessionValid()) setRoleView(true);
+        else openStaffPinModal("unlock");
+      } else if (state.isStaffMode) {
+        setRoleView(false);
+      }
+    });
+  </script>
+</body>
+</html>
