@@ -876,6 +876,7 @@
       messages: "aquaspirit_messages_v1",
       activeSuki: "aquaspirit_active_suki_v1",
       staffPinHash: "aquaspirit_staff_pin_hash_v1",
+      staffPinSeeded: "aquaspirit_staff_pin_seeded_v1",
       staffRecoveryHash: "aquaspirit_staff_recovery_hash_v1",
       staffAuditLog: "aquaspirit_staff_audit_v1",
       staffSession: "aquaspirit_staff_auth_v1",
@@ -886,6 +887,7 @@
     const SESSION_AI_KEY = "aquaspirit_gemini_key_session_v1";
     const CHANNEL_NAME = "aquaspirit_sync_channel_v1";
     const MAX_STAMPS = 12;
+    const DEFAULT_STAFF_PIN = "1234";
 
     const state = {
       isStaffMode: false,
@@ -1031,6 +1033,15 @@
     function showBackupKeyModal(keyText) {
       $("staffBackupKeyValue").textContent = keyText;
       openModal("staffBackupKeyModal");
+    }
+
+    async function ensureDefaultStaffPinSeeded() {
+      if (localStorage.getItem(KEYS.staffPinHash)) return;
+      if (localStorage.getItem(KEYS.staffPinSeeded) === "1") return;
+      const hash = await sha256Hex("aquaspirit_staff:" + DEFAULT_STAFF_PIN);
+      localStorage.setItem(KEYS.staffPinHash, hash);
+      localStorage.setItem(KEYS.staffPinSeeded, "1");
+      recordStaffAudit("PIN_DEFAULT_SEEDED", "Initialized default Staff PIN hash.");
     }
 
     function mergeCustomers(incomingList) {
@@ -1287,6 +1298,7 @@
         }
         const hash = await sha256Hex("aquaspirit_staff:" + pin);
         localStorage.setItem(KEYS.staffPinHash, hash);
+        localStorage.setItem(KEYS.staffPinSeeded, "1");
         sessionStorage.setItem(KEYS.staffSession, "1");
         const hadRecovery = Boolean(localStorage.getItem(KEYS.staffRecoveryHash));
         let newBackupKey = "";
@@ -1788,6 +1800,7 @@
         const newPinHash = await sha256Hex("aquaspirit_staff:" + newPin);
         const rotatedKey = generateRecoveryToken("AQ-REC");
         localStorage.setItem(KEYS.staffPinHash, newPinHash);
+        localStorage.setItem(KEYS.staffPinSeeded, "1");
         localStorage.setItem(KEYS.staffRecoveryHash, await sha256Hex("aquaspirit_rec:" + rotatedKey));
         sessionStorage.setItem(KEYS.staffSession, "1");
         state.staffFailCount = 0;
@@ -2168,6 +2181,7 @@
 
     /* Boot */
     wireEvents();
+    await ensureDefaultStaffPinSeeded();
 
     const params = new URLSearchParams(location.search);
     const cardParam = params.get("card");
